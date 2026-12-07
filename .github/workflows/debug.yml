@@ -6,19 +6,32 @@ jobs:
   debug:
     runs-on: ubuntu-latest
     steps:
-      - name: Inspect product page
+      - name: Compare product pages
         shell: python
         run: |
-          import re, urllib.request
-          url = "https://www.continente.pt/produto/pokemon---cartas-tcg-binder-collection-30-anos-9002128.html"
-          req = urllib.request.Request(url, headers={"User-Agent": "ContinentePokemonWatcher/1.0 (personal stock notifications)", "Accept-Language": "pt-PT,pt;q=0.9,en;q=0.7"})
-          html = urllib.request.urlopen(req, timeout=35).read().decode("utf-8")
-          print("length", len(html))
-          for pat in [r'data-is-product-out-of-stock="[^"]*"', r'<button[^>]*add-to-cart[^>]*>', r'[^<>]{0,80}(Indispon[ií]vel|Esgotado|Adicionar ao Carrinho|Adicionar)[^<>]{0,80}', r'"availability"\s*:\s*"[^"]*"', r'data-(?:available|availability|stock|orderable)[a-z-]*="[^"]*"', r'class="[^"]*out-of-stock[^"]*"', r'[^<>]{0,100}(loja|store|entrega)[^<>]{0,40}dispon[^<>]{0,60}']:
-              hits = re.findall(pat, html, flags=re.I) if '(' not in pat.split(']')[0] else [m.group(0) for m in re.finditer(pat, html, flags=re.I)]
-              hits = [m.group(0) for m in re.finditer(pat, html, flags=re.I)]
-              print("==", pat, len(hits))
-              for h in list(dict.fromkeys(hits))[:8]:
-                  print("   ", h.strip()[:300])
-          i = html.find("data-product-detail-impression")
-          print("== detail tag:", html[max(0, html.rfind("<", 0, i)):i+700] if i >= 0 else "NONE")
+          import re, urllib.request, time
+          ids = {"binder": "pokemon---cartas-tcg-binder-collection-30-anos-9002128",
+                 "etb30": "pokemon---cartas-tcg-elite-trainer-box-30-anos-9002146",
+                 "delta_etb": "pokemon---cartas-tcg-elite-trainer-box-delta-reign-9041792",
+                 "delta_sleeved": "pokemon---cartas-tcg-sleeved-booster-delta-reign-9041780",
+                 "pitch_black_booster": "pokemon---cartas-tcg-pitch-black-booster-8936481",
+                 "instock_perfect_order": "pokemon---perfect-order-checklane-blister-pokemon-8763462",
+                 "instock_minilatas": "pokemon---cartas-tcg-mini-latas-varios-modelos-8936503"}
+          for name, slug in ids.items():
+              url = f"https://www.continente.pt/produto/{slug}.html"
+              try:
+                  req = urllib.request.Request(url, headers={"User-Agent": "ContinentePokemonWatcher/1.0 (personal stock notifications)", "Accept-Language": "pt-PT,pt;q=0.9"})
+                  r = urllib.request.urlopen(req, timeout=35); html = r.read().decode("utf-8"); final = r.url
+              except Exception as e:
+                  print(name, "ERROR", e); continue
+              def one(p):
+                  m = re.search(p, html, re.I | re.S); return m.group(1) if m else None
+              btn = re.search(r'<button[^>]*js-add-to-cart-button[^>]*>.*?</button>', html, re.I | re.S)
+              b = btn.group(0) if btn else ""
+              print(f"{name}: final={final.split('/')[-1][:40]} flag={one(r'data-is-product-out-of-stock=\"([^\"]*)\"')} "
+                    f"wrapperOOS={'product-out-of-stock' in html} schema={one(r'schema.org/(InStock|OutOfStock|PreOrder|LimitedAvailability|SoldOut|BackOrder)')} "
+                    f"btn_outofstock={one(r'data-outofstock=\"([^\"]*)\"')} btn_disabled={'disabled' in b.split('>')[0]} "
+                    f"btn_text={re.sub(r'<[^>]+>|\s+', ' ', b).strip()[:60]!r} "
+                    f"indisponivel={len(re.findall(r'Indispon[ií]vel', html))} esgotado={len(re.findall(r'Esgotad', html))} "
+                    f"notify={len(re.findall(r'(Avise-me|Avisar|notify-me|back-in-stock)', html, re.I))}")
+              time.sleep(2)
