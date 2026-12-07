@@ -262,27 +262,14 @@
       "last_seen": "2026-12-07T12:49:05Z"
     }
   },
-  "pending": [
-    {
-      "event_id": "288e36a1e8d3daeb9f0f6f6d",
-      "kind": "restock",
-      "product": {
-        "id": "8883699",
-        "name": "Pokémon - Cartas TCG Mega Symphonia - Versão Japonesa",
-        "price": 4.99,
-        "in_stock": true,
-        "url": "https://www.continente.pt/produto/pokemon---cartas-tcg-mega-symphonia---versao-japonesa-8883699.html"
-      },
-      "detected_at": "2026-12-07T12:49:05Z"
-    }
-  ],
+  "pending": [],
   "initialized": true,
   "last_success": "2026-12-07T12:49:05Z",
   "last_count": 27,
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-07",
-  "deliveries_today": 4,
+  "deliveries_today": 5,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-07T04:54:55Z"
 }
