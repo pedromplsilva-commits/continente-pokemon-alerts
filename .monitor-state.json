@@ -264,18 +264,6 @@
   },
   "pending": [
     {
-      "event_id": "54e99920d7a643747f6fa439",
-      "kind": "new",
-      "product": {
-        "id": "9041792",
-        "name": "Pokémon - Cartas TCG: Elite Trainer Box Delta Reign",
-        "price": 69.99,
-        "url": "https://www.continente.pt/produto/pokemon---cartas-tcg-elite-trainer-box-delta-reign-9041792.html",
-        "in_stock": false
-      },
-      "detected_at": "2026-12-07T01:11:48Z"
-    },
-    {
       "event_id": "701066fd0dc9e869ee683678",
       "kind": "new",
       "product": {
@@ -292,5 +280,7 @@
   "last_success": "2026-12-07T01:11:48Z",
   "last_count": 27,
   "last_pages": 4,
-  "product_scope": "pokemon-cartas-tcg-v1"
+  "product_scope": "pokemon-cartas-tcg-v1",
+  "delivery_day": "2026-12-07",
+  "deliveries_today": 1
 }
