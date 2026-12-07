@@ -346,9 +346,23 @@ def check_once(config):
     # A false -> true transition must agree with the actual product page.
     for pid, p in list(products.items()):
         previous = old.get("products", {}).get(pid)
-        if previous and previous.get("in_stock") is False and p.get("in_stock") is True:
-            time.sleep(config.get("request_delay_seconds", 1.5))
+        if not previous or previous.get("in_stock") is not False:
+            continue
+        time.sleep(config.get("request_delay_seconds", 1.5))
+        if p.get("in_stock") is True:
             products[pid] = detail(p["url"])
+            continue
+        # Search tiles can keep showing a product as unavailable (or give no
+        # stock signal) after it is back on sale, so ask the product page for
+        # every product last known to be out of stock.
+        try:
+            page = detail(p["url"])
+        except Exception as exc:
+            LOG.warning("Could not re-check out-of-stock product %s: %s", pid, error_summary(exc))
+            continue
+        if page.get("in_stock") is True:
+            LOG.info("Product page shows %s back in stock although search did not", pid)
+            products[pid] = page
     state = plan_events(old, products)
     state["last_pages"] = pages
     # Commit changes and outbox together, before attempting network delivery.

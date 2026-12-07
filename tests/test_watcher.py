@@ -141,12 +141,47 @@ class BehaviourTests(unittest.TestCase):
                 w.check_once({})
             send.assert_not_called()
 
+    def test_product_page_catches_restock_that_search_misses(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(w, "ROOT", Path(directory)):
+            w.save_json(Path(directory) / "state.json", w.plan_events({}, {"123": product()}))
+            for listed in (False, None):
+                with self.subTest(listed=listed):
+                    w.save_json(Path(directory) / "state.json", w.plan_events({}, {"123": product()}))
+                    with patch.object(w, "scan", return_value=({"123": product(stock=listed)}, 1)), \
+                         patch.object(w, "detail", return_value=product(stock=True)) as page, \
+                         patch.object(w, "notify", return_value="accepted") as send, \
+                         patch.object(w.time, "sleep"):
+                        saved = w.check_once({})
+                    page.assert_called_once()
+                    send.assert_called_once()
+                    self.assertIn("back in stock", send.call_args[0][1])
+                    self.assertIs(saved["products"]["123"]["in_stock"], True)
+
+    def test_failed_product_page_recheck_keeps_scan_going(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(w, "ROOT", Path(directory)):
+            w.save_json(Path(directory) / "state.json", w.plan_events({}, {"123": product()}))
+            with patch.object(w, "scan", return_value=({"123": product()}, 1)), \
+                 patch.object(w, "detail", side_effect=w.MonitorError("blocked")), \
+                 patch.object(w, "notify") as send, patch.object(w.time, "sleep"):
+                saved = w.check_once({})
+            send.assert_not_called()
+            self.assertIs(saved["products"]["123"]["in_stock"], False)
+
+    def test_in_stock_products_are_not_rechecked(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(w, "ROOT", Path(directory)):
+            w.save_json(Path(directory) / "state.json", w.plan_events({}, {"123": product(stock=True)}))
+            with patch.object(w, "scan", return_value=({"123": product(stock=True)}, 1)), \
+                 patch.object(w, "detail") as page, patch.object(w.time, "sleep"):
+                w.check_once({})
+            page.assert_not_called()
+
     def test_notification_outage_does_not_stop_product_discovery(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(w, "ROOT", Path(directory)):
             path = Path(directory) / "state.json"
             original = w.plan_events({"initialized": True}, {"123": product()})
             w.save_json(path, original)
             with patch.object(w, "scan", return_value=({"123": product(), "456": product("456")}, 1)), \
+                 patch.object(w, "detail", return_value=product()), patch.object(w.time, "sleep"), \
                  patch.object(w, "notify", side_effect=OSError("offline")):
                 with self.assertRaises(w.MonitorError):
                     w.check_once({})
@@ -197,7 +232,8 @@ class BehaviourTests(unittest.TestCase):
             state["products"].update({str(i): dict(product(str(i)), name="Pokemon figure", last_seen="previous-scan")
                                       for i in range(100)})
             w.save_json(Path(directory) / "state.json", state)
-            with patch.object(w, "scan", return_value=({"123": product()}, 1)), patch.object(w, "notify") as send:
+            with patch.object(w, "scan", return_value=({"123": product()}, 1)), patch.object(w, "notify") as send, \
+                 patch.object(w, "detail", return_value=product()), patch.object(w.time, "sleep"):
                 saved = w.check_once({})
             self.assertEqual(saved["last_count"], 1)
             self.assertEqual(set(saved["products"]), {"123"})
