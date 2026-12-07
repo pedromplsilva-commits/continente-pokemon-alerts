@@ -99,6 +99,26 @@ class CloudTests(unittest.TestCase):
             send.assert_called_once()
         self.assertEqual(remote.state["cloud_consecutive_errors"], 3)
 
+    def test_one_off_continente_refusal_is_skipped_but_repeats_fail(self):
+        import urllib.error
+        refused = urllib.error.HTTPError("https://www.continente.pt/pesquisa/?q=pokemon", 403, "Forbidden", {}, None)
+        remote = MemoryRemote()
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(w, "scan", side_effect=refused), \
+             patch.object(w, "notify", return_value="health-notice") as send:
+            root = Path(directory)
+            results = [c.run(remote, config(), root / str(i), root / "baseline.json") for i in range(3)]
+            send.assert_called_once()
+        self.assertEqual(results, [0, 0, 1])
+
+    def test_other_http_errors_are_not_treated_as_refusals(self):
+        import urllib.error
+        ntfy = urllib.error.HTTPError("https://ntfy.sh/", 403, "Forbidden", {}, None)
+        shop_down = urllib.error.HTTPError("https://www.continente.pt/pesquisa/?q=pokemon", 500, "Error", {}, None)
+        self.assertFalse(w.continente_refused(ntfy))
+        self.assertFalse(w.continente_refused(shop_down))
+        self.assertFalse(w.continente_refused(w.MonitorError("layout changed")))
+
     def test_github_content_is_encoded_and_saved_to_state_branch(self):
         remote = c.GitHubState("owner/repo", "test-token", "a" * 40)
         remote.sha = "old-file-sha"

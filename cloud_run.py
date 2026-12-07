@@ -121,6 +121,12 @@ def run(remote, config, runtime, baseline):
                 durable_save(state_path, state)
             except Exception:
                 w.LOG.error("Could not save cloud failure status; the workflow will report failure")
+                return 1
+            if w.continente_refused(exc) and state["cloud_consecutive_errors"] < 3:
+                # One-off refusals are Continente's bot protection; the next run
+                # retries. Repeated ones still fail the run and send a notice.
+                w.LOG.warning("Continente refused this check; skipping until the next run")
+                return 0
             return 1
     finally:
         w.save_json = original_save

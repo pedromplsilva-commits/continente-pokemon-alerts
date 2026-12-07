@@ -185,6 +185,31 @@ class BehaviourTests(unittest.TestCase):
             send.assert_not_called()
             self.assertIs(saved["products"]["123"]["in_stock"], False)
 
+    def test_product_page_rechecks_rotate_a_few_per_run(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(w, "ROOT", Path(directory)):
+            ids = [str(i) for i in range(10)]
+            seen = set()
+            for run in range(4):
+                w.save_json(Path(directory) / "state.json", w.plan_events({}, {i: product(i) for i in ids}))
+                with patch.object(w, "scan", return_value=({i: product(i) for i in ids}, 1)), \
+                     patch.object(w, "detail", side_effect=lambda url: product(url.split("-")[-1][:-5])) as page, \
+                     patch.object(w.time, "time", return_value=300 * run), patch.object(w.time, "sleep"):
+                    w.check_once({})
+                self.assertEqual(page.call_count, 3)
+                seen.update(call.args[0] for call in page.call_args_list)
+            self.assertEqual(len(seen), 10)
+
+    def test_refusal_stops_further_rechecks_in_that_run(self):
+        import urllib.error
+        refused = urllib.error.HTTPError("https://www.continente.pt/produto/x-1.html", 403, "Forbidden", {}, None)
+        with tempfile.TemporaryDirectory() as directory, patch.object(w, "ROOT", Path(directory)):
+            ids = [str(i) for i in range(5)]
+            w.save_json(Path(directory) / "state.json", w.plan_events({}, {i: product(i) for i in ids}))
+            with patch.object(w, "scan", return_value=({i: product(i) for i in ids}, 1)), \
+                 patch.object(w, "detail", side_effect=refused) as page, patch.object(w.time, "sleep"):
+                w.check_once({})
+            self.assertEqual(page.call_count, 1)
+
     def test_in_stock_products_are_not_rechecked(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(w, "ROOT", Path(directory)):
             w.save_json(Path(directory) / "state.json", w.plan_events({}, {"123": product(stock=True)}))

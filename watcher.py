@@ -354,21 +354,35 @@ def check_once(config):
     if len(products) < old.get("last_count", 0) * 0.5:
         raise MonitorError("Product count unexpectedly fell by more than half; keeping previous baseline")
     # A false -> true transition must agree with the actual product page.
+    unconfirmed = []
     for pid, p in list(products.items()):
         previous = old.get("products", {}).get(pid)
         if not previous or previous.get("in_stock") is not False:
             continue
-        time.sleep(config.get("request_delay_seconds", 1.5))
         if p.get("in_stock") is True:
+            time.sleep(config.get("request_delay_seconds", 1.5))
             products[pid] = detail(p["url"])
-            continue
-        # Search tiles can keep showing a product as unavailable (or give no
-        # stock signal) after it is back on sale, so ask the product page for
-        # every product last known to be out of stock.
+        else:
+            unconfirmed.append(pid)
+    # Search tiles can lag behind the product page, so also re-check a few
+    # products last known to be out of stock, rotating through them over
+    # successive runs to keep each run light on Continente's site.
+    per_run = config.get("recheck_per_run", 3)
+    if unconfirmed and per_run > 0:
+        unconfirmed.sort()
+        start = (int(time.time() // 300) * per_run) % len(unconfirmed)
+        picks = (unconfirmed + unconfirmed)[start:start + min(per_run, len(unconfirmed))]
+    else:
+        picks = []
+    for pid in picks:
+        p = products[pid]
+        time.sleep(config.get("request_delay_seconds", 1.5))
         try:
             page = detail(p["url"])
         except Exception as exc:
             LOG.warning("Could not re-check out-of-stock product %s: %s", pid, error_summary(exc))
+            if continente_refused(exc):
+                break  # Back off for this run instead of asking again.
             continue
         if page.get("in_stock") is True:
             LOG.info("Product page shows %s back in stock although search did not", pid)
@@ -383,6 +397,16 @@ def check_once(config):
         raise MonitorError("Product scan saved; notification delivery is unavailable and alerts remain queued") from delivery_error
     drain_pending(config, state, path)
     return state
+
+
+def continente_refused(exc):
+    """True when Continente itself answered 403/429 (its bot protection or rate limit)."""
+    while exc is not None:
+        if isinstance(exc, urllib.error.HTTPError) and exc.code in (403, 429):
+            url = getattr(exc, "url", None) or getattr(exc, "filename", None) or ""
+            return urllib.parse.urlsplit(url).netloc == "www.continente.pt"
+        exc = exc.__cause__ or exc.__context__
+    return False
 
 
 def error_summary(exc):
