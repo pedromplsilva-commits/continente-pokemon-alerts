@@ -83,6 +83,24 @@ class BehaviourTests(unittest.TestCase):
                     + f'''<div data-is-product-out-of-stock="true" data-product-detail-impression='{data}'></div>''')
         self.assertIs(parser.product["in_stock"], False)
 
+    def test_detail_cart_button_wins_over_wrong_out_of_stock_flag(self):
+        data = json.dumps({"items": [{"item_id": "123", "item_name": "Pokemon - Cartas TCG Binder", "price": 59.99}]})
+        url = "https://www.continente.pt/produto/pokemon-123.html"
+        page = (f'''<div class="product-out-of-stock" data-is-product-out-of-stock="true" data-pid="123" '''
+                f'''data-product-detail-impression='{data}'>'''
+                '<script type="application/ld+json">{"availability":"https://schema.org/OutOfStock"}</script>'
+                '<button class="add-to-cart js-add-to-cart js-add-to-cart-button" data-pid="123" '
+                'data-outofstock="false">Adicionar ao Carrinho</button></div>')
+        with patch.object(w, "request", return_value=page):
+            self.assertIs(w.detail(url)["in_stock"], True)
+        sold_out = page.replace('data-outofstock="false">Adicionar ao Carrinho',
+                                'data-outofstock="true" disabled>Indispon&iacute;vel')
+        with patch.object(w, "request", return_value=sold_out):
+            self.assertIs(w.detail(url)["in_stock"], False)
+        other_product = page.replace('data-pid="123" data-outofstock', 'data-pid="999" data-outofstock')
+        with patch.object(w, "request", return_value=other_product):
+            self.assertIs(w.detail(url)["in_stock"], False)
+
     def test_pagination_follows_all_pages(self):
         first = tile() + '<div class="infinite-scroll-placeholder" data-url="/next"></div>'
         config = {"watch_urls": [], "request_delay_seconds": 0}

@@ -105,13 +105,21 @@ class ListingParser(HTMLParser):
 
 
 class DetailParser(HTMLParser):
-    """Prefer explicit storefront flags. Continente's JSON-LD can say InStock incorrectly."""
+    """Prefer the page's own add-to-cart button. Continente's JSON-LD can say
+    InStock or OutOfStock incorrectly, and since December 2026 the
+    data-is-product-out-of-stock flag says "true" even on products for sale."""
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.product = None
+        self.buttons = {}
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        classes = set((a.get("class") or "").split())
+        if tag == "button" and "js-add-to-cart-button" in classes and a.get("data-pid"):
+            usable = (a.get("data-outofstock") == "false" and "disabled" not in a
+                      and "d-none" not in classes and a.get("aria-disabled") != "true")
+            self.buttons.setdefault(str(a["data-pid"]), usable)
         if "data-product-detail-impression" not in a:
             return
         try:
@@ -161,6 +169,8 @@ def detail(url):
     p = parser.product
     if not p or not url.endswith("-" + p["id"] + ".html"):
         raise MonitorError("Product detail format changed or the page was blocked")
+    if p["id"] in parser.buttons:
+        p["in_stock"] = parser.buttons[p["id"]]
     p["url"] = url
     return p
 
