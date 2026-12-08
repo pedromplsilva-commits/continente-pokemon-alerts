@@ -474,12 +474,10 @@
   },
   "shop_errors": {
     "cx": 0,
-    "eci": 5
+    "eci": 0
   },
   "shop_baselines": [
     "cx"
   ],
-  "shop_retry_after": {
-    "eci": 1796752797.1275413
-  }
+  "shop_retry_after": {}
 }
