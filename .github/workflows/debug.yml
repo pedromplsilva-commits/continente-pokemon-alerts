@@ -1,0 +1,32 @@
+name: Debug ECI queries
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare queries
+        shell: python
+        run: |
+          import sys, time, urllib.request, urllib.error, urllib.parse
+          sys.path.insert(0, ".")
+          H = {"User-Agent": "ContinentePokemonWatcher/1.0 (personal stock notifications)", "Accept-Language": "pt-PT,pt;q=0.9", "Accept": "text/html,application/xhtml+xml"}
+          import re, json
+          dec = json.JSONDecoder()
+          for q in ["trading card game pokemon", "pokemon booster", "pokemon tcg booster", "cartas pokemon"]:
+              url = "https://www.elcorteingles.pt/search-nwx/?s=" + urllib.parse.quote_plus(q)
+              try:
+                  page = urllib.request.urlopen(urllib.request.Request(url, headers=H), timeout=30).read().decode("utf-8", "replace")
+              except urllib.error.HTTPError as e:
+                  print(q, "HTTP", e.code); time.sleep(6); continue
+              tot = re.search(r'"total_pages":\s*(\d+)', page); n = re.search(r'"total_products":\s*(\d+)|"total":\s*(\d+)', page)
+              names = []
+              for m in re.finditer(r'\{"brand":', page):
+                  try:
+                      o, _ = dec.raw_decode(page, m.start())
+                      if "code_a" in o: names.append(f"{o['code_a']} {o['name']} [{o.get('status')}]")
+                  except Exception: pass
+              print(f"\n## {q!r}: total_pages={tot.group(1) if tot else None} first_page={len(names)}")
+              for x in names: print("   ", x)
+              time.sleep(6)
