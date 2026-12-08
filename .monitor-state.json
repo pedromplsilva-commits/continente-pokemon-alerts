@@ -461,18 +461,6 @@
   },
   "pending": [
     {
-      "event_id": "d55fa819da7fd5aceb4f8e7f",
-      "kind": "new",
-      "product": {
-        "id": "8936594",
-        "name": "Pokémon - Cartas TCG - Pitch Black Elite Trainer Box",
-        "price": 69.99,
-        "url": "https://www.continente.pt/produto/pokemon---cartas-tcg---pitch-black-elite-trainer-box-8936594.html",
-        "in_stock": false
-      },
-      "detected_at": "2026-12-08T13:11:02Z"
-    },
-    {
       "event_id": "6c7afcdd985c1b461c53bbe9",
       "kind": "new",
       "product": {
@@ -491,7 +479,7 @@
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-08",
-  "deliveries_today": 1,
+  "deliveries_today": 2,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-08T12:57:46Z",
   "shop_last_scan": {
