@@ -6,7 +6,8 @@ Only pages the shops' robots.txt allows are read:
 - Centroxogo forbids /catalogsearch/ and /search/, so its Pokemon category
   page is read instead (Magento, ?p=N pagination).
 - El Corte Ingles search lives at /search-nwx/ (allowed); its pages embed
-  product JSON with the seller (eci_provider) and cart status.
+  product JSON with the seller (eci_provider) and cart status. A few focused
+  searches are used to keep each check light.
 """
 from __future__ import annotations
 
@@ -15,9 +16,15 @@ import json
 import re
 import time
 import unicodedata
+import urllib.parse
 
 CX_CATEGORY = "https://www.centroxogo.pt/brinquedos-personagem/pokemon.html"
-ECI_SEARCH = "https://www.elcorteingles.pt/search-nwx/{page}?s=pokemon"
+ECI_SEARCH = "https://www.elcorteingles.pt/search-nwx/{page}?s={query}"
+# Three focused searches (about 3 requests) instead of all 14 pages of
+# "pokemon": a 14-page burst got the watcher temporarily blocked (HTTP 403).
+# "cartas pokemon" alone returned every card product the full scan found.
+ECI_QUERIES = ("cartas pokemon", "trading card game pokemon", "pokemon tcg")
+ECI_DELAY = 5
 ECI_SELLER = "El Corte Inglés"
 NAMES = {"cx": "Centroxogo", "eci": "El Corte Inglés"}
 
@@ -132,26 +139,30 @@ def parse_eci(page):
     return products, int(total.group(2))
 
 
-def scan_eci(fetch, delay=1.5, max_pages=30):
-    products, page_no, total = {}, 1, 1
-    while page_no <= total:
-        if page_no > max_pages:
-            raise ShopError("El Corte Ingles page limit reached")
-        url = ECI_SEARCH.format(page="" if page_no == 1 else f"{page_no}/")
-        found, total = parse_eci(fetch(url))
-        if not found:
-            raise ShopError("El Corte Ingles search page had no products")
-        products.update(found)
-        page_no += 1
-        if page_no <= total:
-            time.sleep(delay)
+def scan_eci(fetch, delay=1.5, max_pages=5):
+    products, requests_made = {}, 0
+    for query in ECI_QUERIES:
+        page_no, total = 1, 1
+        while page_no <= total:
+            if page_no > max_pages:
+                raise ShopError("El Corte Ingles page limit reached")
+            if requests_made:
+                time.sleep(max(delay, ECI_DELAY))
+            url = ECI_SEARCH.format(page="" if page_no == 1 else f"{page_no}/",
+                                    query=urllib.parse.quote_plus(query))
+            found, total = parse_eci(fetch(url))
+            requests_made += 1
+            products.update(found)
+            page_no += 1
+    if not products:
+        raise ShopError("El Corte Ingles searches returned no products")
     sold_by_eci = {k: p for k, p in products.items()
                    if p.get("seller") == ECI_SELLER and card_product(p["name"])}
-    return sold_by_eci, page_no - 1
+    return sold_by_eci, requests_made
 
 
 SCANNERS = {
     # key: (scanner, minimum seconds between scans)
     "cx": (scan_centroxogo, 0),
-    "eci": (scan_eci, 19 * 60),
+    "eci": (scan_eci, 9 * 60),
 }

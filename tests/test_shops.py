@@ -79,10 +79,14 @@ class ElCorteInglesTests(unittest.TestCase):
                        ("A2", "Pokémon Caixa de Sandes", "ADD", "El Corte Inglés")], page=1, total=2)
         p2 = eci_page([("A3", "Pokémon TCG Elite Trainer Box", "RESERVE", "El Corte Inglés"),
                        ("A4", "Pokémon TCG Booster Box", "ADD", "Loja Parceira")], page=2, total=2)
-        pages = {s.ECI_SEARCH.format(page=""): p1, s.ECI_SEARCH.format(page="2/"): p2}
-        with patch.object(s.time, "sleep"):
-            products, count = s.scan_eci(pages.__getitem__)
-        self.assertEqual(count, 2)
+        empty = eci_page([], page=1, total=1)
+        q = "cartas+pokemon"
+        pages = {s.ECI_SEARCH.format(page="", query=q): p1, s.ECI_SEARCH.format(page="2/", query=q): p2}
+        fetch = lambda url: pages.get(url, empty)
+        with patch.object(s.time, "sleep") as pause:
+            products, count = s.scan_eci(fetch)
+        self.assertEqual(count, 4)  # 2 pages of the first search + 1 page each of the others
+        self.assertTrue(all(call.args[0] >= 5 for call in pause.call_args_list))
         self.assertEqual(set(products), {"eci:A1", "eci:A3"})
         self.assertTrue(products["eci:A3"]["preorder"])
         self.assertIs(products["eci:A1"]["in_stock"], True)
@@ -117,7 +121,7 @@ class IntegrationTests(unittest.TestCase):
     def run_checks(self, cx_results, runs, eci_results=None):
         scanners = {"cx": (fake_scanner(cx_results), 0)}
         if eci_results is not None:
-            scanners["eci"] = (fake_scanner(eci_results), 19 * 60)
+            scanners["eci"] = (fake_scanner(eci_results), 9 * 60)
         sent, states = [], []
         with tempfile.TemporaryDirectory() as directory, patch.object(w, "ROOT", Path(directory)), \
              patch.object(w.shops, "SCANNERS", scanners), patch.object(w, "scan", return_value=({"123": cont()}, 1)), \
@@ -149,13 +153,13 @@ class IntegrationTests(unittest.TestCase):
         self.assertIn("123", states[-1]["products"])
         self.assertIn("cx:1", states[-1]["products"])
 
-    def test_el_corte_ingles_waits_twenty_minutes_between_scans(self):
+    def test_el_corte_ingles_waits_ten_minutes_between_scans(self):
         eci = {"eci:A1": {"id": "eci:A1", "shop": "eci", "name": "Pokémon TCG Booster", "price": 5.99,
                           "url": "https://www.elcorteingles.pt/brinquedos/A1-x/", "in_stock": True}}
-        sent, states = self.run_checks([{}] * 5, runs=5, eci_results=[eci, eci])
+        sent, states = self.run_checks([{}] * 3, runs=3, eci_results=[eci, eci])
         self.assertIn("eci:A1", states[0]["products"])
-        self.assertEqual(states[3]["shop_last_scan"]["eci"], states[0]["shop_last_scan"]["eci"])
-        self.assertGreater(states[4]["shop_last_scan"]["eci"], states[0]["shop_last_scan"]["eci"])
+        self.assertEqual(states[1]["shop_last_scan"]["eci"], states[0]["shop_last_scan"]["eci"])
+        self.assertGreater(states[2]["shop_last_scan"]["eci"], states[0]["shop_last_scan"]["eci"])
 
 
 if __name__ == "__main__":

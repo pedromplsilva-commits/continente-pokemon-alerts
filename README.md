@@ -50,7 +50,7 @@ See [README.txt](README.txt) for setup, state persistence and operating details.
 Each run also checks two more shops and sends their alerts to the same ntfy topic:
 
 - **Centroxogo:** the Pokémon category page (`/brinquedos-personagem/pokemon.html`), every run. Its robots.txt disallows search pages, so search is not used. Sold-out items show "Esgotado".
-- **El Corte Inglés:** search results for "pokemon" (`/search-nwx/`), all pages, at most every 20 minutes. Only items sold by El Corte Inglés itself count. Sold-out items drop out of the results, so an in-stock item that disappears from a full scan is recorded as out of stock, and its return is a restock. Pre-orders count as available.
+- **El Corte Inglés:** three focused searches ("cartas pokemon", "trading card game pokemon", "pokemon tcg") on `/search-nwx/`, 5 seconds apart, at most every 10 minutes. A full 14-page "pokemon" scan got the watcher temporarily blocked. Only items sold by El Corte Inglés itself count. Sold-out items drop out of the results, so an in-stock item that disappears from a full scan is recorded as out of stock, and its return is a restock. Pre-orders count as available.
 - **Matching:** "Pokémon" plus a card word (TCG, cartas, saqueta, booster, blister, deck, tin, Elite Trainer, Trading Card). Continente keeps its own rule.
 - **First scan** of a shop is a silent baseline, so existing items do not alert.
 - **Failures:** a failing shop never stops the run or Continente's alerts. It backs off (twice the wait after each failure, up to 6 hours) and resumes normally once the shop answers again. After 6 failures in a row you get one "needs attention" notice.
