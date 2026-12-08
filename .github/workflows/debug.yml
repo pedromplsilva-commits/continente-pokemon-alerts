@@ -1,0 +1,28 @@
+name: Debug fnac
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect Fnac search
+        shell: python
+        run: |
+          import re, urllib.request, urllib.error
+          url = "https://www.fnac.pt/SearchResult/ResultList.aspx?Search=pokemon+cartas+tcg"
+          req = urllib.request.Request(url, headers={"User-Agent": "ContinentePokemonWatcher/1.0 (personal stock notifications)", "Accept-Language": "pt-PT,pt;q=0.9"})
+          try:
+              r = urllib.request.urlopen(req, timeout=35); html = r.read().decode("utf-8", "replace"); print("status", r.status, r.url)
+          except urllib.error.HTTPError as e:
+              html = e.read().decode("utf-8", "replace"); print("HTTP", e.code, dict(e.headers)); print(html[:1500]); raise SystemExit
+          print("length", len(html), "datadome" in html.lower(), "captcha" in html.lower())
+          open("/tmp/s.html", "w").write(html)
+          for pat in [r'<a[^>]+href="[^"]*"[^>]*>[^<]{0,40}(Vendido por Fnac|Fnac\.pt|Vendidos por Fnac)[^<]{0,40}', r'[^"<>]{0,60}(SFilt|Filter|filtre|seller|vendeur)[^"<>]{0,120}', r'Vendido por[^<]{0,20}<[^>]*>[^<]{0,40}', r'data-[a-z-]*(seller|vendor|offer|shop)[a-z-]*="[^"]{0,80}"', r'class="[^"]*(Article-item|clearfix Article|article-item)[^"]*"']:
+              hits = list(dict.fromkeys(m.group(0) for m in re.finditer(pat, html, re.I)))
+              print("==", pat, len(hits))
+              for h in hits[:10]: print("   ", re.sub(r"\s+", " ", h)[:250])
+          i = html.find("Vendido por")
+          print("== first product block around 'Vendido por':")
+          a = html.rfind("<article", 0, i); a = a if a >= 0 else max(0, i - 4000)
+          print(re.sub(r"\s+", " ", html[a:i+800])[:6000])
