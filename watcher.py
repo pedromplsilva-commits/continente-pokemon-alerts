@@ -161,6 +161,10 @@ def request(url, *, payload=None):
                "Accept-Language": "pt-PT,pt;q=0.9,en;q=0.7"}
     if payload is not None:
         headers["Content-Type"] = "application/json; charset=utf-8"
+    else:
+        # A normal web client says what it accepts; El Corte Ingles refuses
+        # page requests without an Accept header (HTTP 403).
+        headers["Accept"] = "text/html,application/xhtml+xml"
     req = urllib.request.Request(url, data=payload, headers=headers)
     # No retries inside a scan: failures back off at the monitor level.
     with urllib.request.urlopen(req, timeout=35) as response:
