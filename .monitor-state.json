@@ -271,27 +271,14 @@
       "last_seen": "2026-12-08T05:10:52Z"
     }
   },
-  "pending": [
-    {
-      "event_id": "14619bf75e8addf983789e55",
-      "kind": "new",
-      "product": {
-        "id": "9043696",
-        "name": "Pokémon - Cartas TCG: Booster Delta Reign (vários modelos)",
-        "price": 5.99,
-        "url": "https://www.continente.pt/produto/pokemon---cartas-tcg-booster-delta-reign-varios-modelos-9043696.html",
-        "in_stock": true
-      },
-      "detected_at": "2026-12-08T05:10:52Z"
-    }
-  ],
+  "pending": [],
   "initialized": true,
   "last_success": "2026-12-08T05:10:52Z",
   "last_count": 27,
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-08",
-  "deliveries_today": 0,
+  "deliveries_today": 1,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-08T05:01:06Z"
 }
