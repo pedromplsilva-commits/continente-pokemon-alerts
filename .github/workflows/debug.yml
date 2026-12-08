@@ -6,32 +6,47 @@ jobs:
   debug:
     runs-on: ubuntu-latest
     steps:
-      - name: Inspect listings
+      - name: Extract fields
         shell: python
         run: |
-          import re, urllib.request, urllib.error, time, json
+          import re, urllib.request, urllib.error, time, json, html as h
           H = {"User-Agent": "ContinentePokemonWatcher/1.0 (personal stock notifications)", "Accept-Language": "pt-PT,pt;q=0.9", "Accept": "text/html,application/xhtml+xml"}
           def get(url):
               try:
                   r = urllib.request.urlopen(urllib.request.Request(url, headers=H), timeout=35); return r.status, r.url, r.read().decode("utf-8", "replace")
               except urllib.error.HTTPError as e: return e.code, url, e.read().decode("utf-8", "replace")
           sq = lambda s: re.sub(r"\s+", " ", s)
-          # Centroxogo
-          s, u, home = get("https://www.centroxogo.pt/")
-          cats = list(dict.fromkeys(re.findall(r'href="(https://www\.centroxogo\.pt/[^"]*pokemon[^"]*\.html)"', home, re.I)))
-          print("CX pokemon links:", cats[:15])
-          cat = next((c for c in cats if "tcg" in c), cats[0] if cats else None)
-          time.sleep(2); s, u, html = get(cat); print("\nCX CATEGORY", cat, s, len(html))
-          print("toolbar:", [sq(m) for m in re.findall(r'<p class="toolbar-amount"[^>]*>.*?</p>', html, re.S)][:2])
-          print("pages:", list(dict.fromkeys(re.findall(r'href="([^"]*[?&]p=\d+[^"]*)"', html)))[:6])
-          items = re.findall(r'<li class="item product product-item">(.*?)</li>\s*(?=<li class="item product product-item">|</ol>)', html, re.S)
-          print("items", len(items))
-          for it in items[:4]: print("  ITEM:", sq(it)[:1800]); print()
-          print("stock words:", {w: len(re.findall(w, html)) for w in ["Esgotado", "stock unavailable", "Sem stock", "Indisponível", "Adicionar ao carrinho", "tocart", "Pré-venda", "Pré-reserva", "Avisa-me", "out-of-stock", "in-stock"]})
-          # ECI
-          time.sleep(2); s, u, html = get("https://www.elcorteingles.pt/search-nwx/?s=pokemon+cartas+tcg"); print("\nECI SEARCH", s, len(html))
-          print("hrefs:", list(dict.fromkeys(re.findall(r'href="(https://www\.elcorteingles\.pt/[a-z-]+/A\d+[^"]*|/[a-z-]+/A\d+[^"]*)"', html)))[:12])
-          for key in ["__NUXT__", "__INITIAL_STATE__", "window.__", "dataLayer", "\"products\"", "product_id", "\"stock\"", "available", "esgotad", "Avisa-me", "Esgotado", "no-stock", "unavailable", "sold_out"]:
-              i = html.find(key); print(f"== {key}: count={html.count(key)}", sq(html[max(0,i-150):i+350]) if i >= 0 else "")
-          i = html.find("products_list")
-          print("\n== product list block:"); print(sq(html[i:i+6000]))
+          for p in (1, 2):
+              s, u, page = get("https://www.centroxogo.pt/brinquedos-personagem/pokemon.html" + ("?p=2" if p == 2 else "")); time.sleep(2)
+              blocks = page.split('<li class="item product product-item">')[1:]
+              print(f"CX page {p}: {s} items={len(blocks)}")
+              for b in blocks:
+                  pid = re.search(r'product-item-info_(\d+)', b); name = re.search(r'class="product-item-link"[^>]*href="([^"]+)"[^>]*>\s*(.*?)\s*</a>', b, re.S)
+                  price = re.search(r'data-price-amount="([\d.]+)"', b); unavailable = "stock unavailable" in b; tocart = "tocart" in b
+                  print(f"  {pid.group(1) if pid else '?'} | {h.unescape(name.group(2)) if name else '?'} | {price.group(1) if price else '?'} | unavailable={unavailable} tocart={tocart}")
+                  if unavailable: print("     OOS SNIP:", sq(b[b.find('stock unavailable')-300:b.find('stock unavailable')+200]))
+          b = blocks[0] if blocks else ""
+          i = b.find("tocart"); print("CX tocart snip:", sq(b[max(0,i-400):i+200]))
+          for q in ["pokemon+tcg", "pokemon"]:
+              time.sleep(2); s, u, page = get(f"https://www.elcorteingles.pt/search-nwx/?s={q}")
+              dl = re.search(r'dataLayer = (\[.*?\]);</script>', page)
+              print(f"\nECI {q}: {s} {u} dataLayer={dl.group(1)[:400] if dl else None}")
+              m = re.search(r'window\.__MOONSHINE_STATE__ = (\{.*?\});\s*</script>', page, re.S)
+              if not m: print("no moonshine"); continue
+              try: state = json.loads(m.group(1))
+              except Exception as e: print("json err", e, m.group(1)[:200]); continue
+              found = []
+              def walk(o, path=""):
+                  if isinstance(o, dict):
+                      if "code_a" in o and "name" in o: found.append((path, o)); return
+                      for k, v in o.items(): walk(v, path + "/" + k)
+                  elif isinstance(o, list):
+                      for i, v in enumerate(o): walk(v, f"{path}[{i}]")
+              walk(state)
+              print("products found", len(found), "paths:", list(dict.fromkeys(re.sub(r"\[\d+\]", "[]", p) for p, _ in found))[:5])
+              if found: print("FIRST PRODUCT JSON:", json.dumps(found[0][1], ensure_ascii=False)[:2500])
+              for p_, o in found[:40]:
+                  print(f"  {o.get('code_a')} | {o.get('name')} | status={o.get('status')} | provider={o.get('eci_provider')} | price={o.get('price')} | keys={sorted(o.keys())[:30] if p_==found[0][0] else ''}")
+              print("statuses:", sorted({str(o.get('status')) for _, o in found}), "providers:", sorted({str(o.get('eci_provider')) for _, o in found}))
+              links = list(dict.fromkeys(re.findall(r'href="(/[a-z-]+/A\d+[^"?]*)', page))); print("links", len(links), links[:5])
+              print("pagination:", list(dict.fromkeys(re.findall(r'href="([^"]*search-nwx/\d+/[^"]*)"', page)))[:4])
