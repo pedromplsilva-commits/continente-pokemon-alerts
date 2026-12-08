@@ -1,0 +1,160 @@
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import shops as s
+import watcher as w
+
+
+def cx_item(pid, name, price, available=True):
+    action = ('<form data-role="tocart-form" data-product-sku="X" action="https://www.centroxogo.pt/checkout/cart/add/">'
+              if available else '<div class="stock unavailable"> <span>Esgotado</span></div>')
+    slug = name.lower().replace(" ", "-")
+    return (f'<li class="item product product-item"> <div class="product-item-info" id="product-item-info_{pid}" data-container="product-grid">'
+            f'<strong class="product name product-item-name"> <a class="product-item-link" '
+            f'href="https://www.centroxogo.pt/brinquedos-personagem/pokemon/{slug}.html"> {name} </a> </strong>'
+            f'<span data-price-amount="{price}" data-price-type="finalPrice" class="price-wrapper">{price} €</span>'
+            f'<div class="product actions product-item-actions"><div class="actions-primary">{action}</div></div></div></li>')
+
+
+def cx_page(items, next_url=None):
+    nav = f'<li class="item pages-item-next"><a class="action  next" href="{next_url}" title="Seguinte">' if next_url else ""
+    return "<ol class=\"products list items product-items\">" + "".join(items) + "</ol>" + nav
+
+
+def eci_page(items, page=1, total=1):
+    blobs, links = [], []
+    for code, name, status, seller in items:
+        blobs.append(json.dumps({"brand": "Pokémon", "category": ["Brinquedos"], "code_a": code,
+                                 "eci_provider": seller, "name": name,
+                                 "price": {"currency": "EUR", "f_price": 9.99}, "status": status}, ensure_ascii=False))
+        links.append(f'<a href="/brinquedos/{code}-{name.lower().replace(" ", "-")}/?parentCategoryId=1&amp;color=x">x</a>')
+    layer = json.dumps([{"page": {"current_page": page, "items_per_page": 12, "total_pages": total, "type": "serps"}}])
+    return f"<script>dataLayer = {layer};</script>" + "".join(links) + "<script>var s = {\"products\":[" + ",".join(blobs) + "]};</script>"
+
+
+class CardRuleTests(unittest.TestCase):
+    def test_card_products_match_shop_naming(self):
+        for name in ["Pokémon TCG Delta Reign Elite Trainex Box (EN)", "Pokémon Mega Evolution Delta Reign 1 saqueta (EN)",
+                     "Trading Card Game Pokémon: Delta Reign - Booster - Pokémon - Envio Aleatório",
+                     "Pokémon Premium Blister Delta Reign", "Pokémon TCG 30th Mini Tins Inglês",
+                     "Pokémon - Cartas TCG Binder Collection 30 Anos"]:
+            self.assertTrue(s.card_product(name), name)
+        for name in ["Pokémon figuras pack combate Glaceon", "Mochila escolar Pokémon 45 cm", "Lego Pokémon Arcanine",
+                     "Pokémon Legends Arceus - Nintendo Switch", "Elite Trainer Box Lorcana", "Pokémon Caixa de Sandes"]:
+            self.assertFalse(s.card_product(name), name)
+
+
+class CentroxogoTests(unittest.TestCase):
+    def test_parses_stock_and_keeps_only_cards(self):
+        page1 = cx_page([cx_item(1, "Pokémon TCG Delta Reign Booster Bundle (EN)", "39.99"),
+                         cx_item(2, "Pokémon TCG 30th Celebration Binder Collection", "69.99", available=False),
+                         cx_item(3, "Lego Pokémon Pikachu e pokébola", "199.99")],
+                        next_url=s.CX_CATEGORY + "?p=2")
+        page2 = cx_page([cx_item(4, "Pokémon Mega Evolution Delta Reign 1 saqueta (EN)", "6.99")])
+        pages = {s.CX_CATEGORY: page1, s.CX_CATEGORY + "?p=2": page2}
+        with patch.object(s.time, "sleep"):
+            products, count = s.scan_centroxogo(pages.__getitem__)
+        self.assertEqual(count, 2)
+        self.assertEqual(set(products), {"cx:1", "cx:2", "cx:4"})
+        self.assertIs(products["cx:1"]["in_stock"], True)
+        self.assertIs(products["cx:2"]["in_stock"], False)
+        self.assertEqual(products["cx:1"]["price"], 39.99)
+        self.assertTrue(products["cx:1"]["url"].startswith("https://www.centroxogo.pt/"))
+
+    def test_layout_change_raises(self):
+        with self.assertRaises(s.ShopError):
+            s.scan_centroxogo(lambda url: "<html>nothing here</html>")
+        with self.assertRaises(s.ShopError):
+            s.scan_centroxogo(lambda url: cx_page([cx_item(1, "Pokémon TCG Box", "1")], next_url="https://evil.example/"))
+
+
+class ElCorteInglesTests(unittest.TestCase):
+    def test_reads_all_pages_and_keeps_eci_sold_cards(self):
+        p1 = eci_page([("A1", "Trading Card Game Pokémon: Delta Reign - Booster", "ADD", "El Corte Inglés"),
+                       ("A2", "Pokémon Caixa de Sandes", "ADD", "El Corte Inglés")], page=1, total=2)
+        p2 = eci_page([("A3", "Pokémon TCG Elite Trainer Box", "RESERVE", "El Corte Inglés"),
+                       ("A4", "Pokémon TCG Booster Box", "ADD", "Loja Parceira")], page=2, total=2)
+        pages = {s.ECI_SEARCH.format(page=""): p1, s.ECI_SEARCH.format(page="2/"): p2}
+        with patch.object(s.time, "sleep"):
+            products, count = s.scan_eci(pages.__getitem__)
+        self.assertEqual(count, 2)
+        self.assertEqual(set(products), {"eci:A1", "eci:A3"})
+        self.assertTrue(products["eci:A3"]["preorder"])
+        self.assertIs(products["eci:A1"]["in_stock"], True)
+        self.assertTrue(products["eci:A1"]["url"].startswith("https://www.elcorteingles.pt/brinquedos/A1-"))
+
+    def test_missing_page_data_raises(self):
+        with self.assertRaises(s.ShopError):
+            s.scan_eci(lambda url: "<html></html>")
+
+
+def fake_scanner(results):
+    calls = iter(results)
+    def scanner(fetch, delay=0):
+        value = next(calls)
+        if isinstance(value, Exception):
+            raise value
+        return value, 1
+    return scanner
+
+
+def cont(pid="123", stock=False):
+    return {"id": pid, "name": "Pokemon - Cartas TCG Booster", "price": 5.99,
+            "url": f"https://www.continente.pt/produto/pokemon-{pid}.html", "in_stock": stock}
+
+
+def cxp(pid, stock=True):
+    return {"id": f"cx:{pid}", "shop": "cx", "name": "Pokémon TCG Booster Bundle", "price": 39.99,
+            "url": f"https://www.centroxogo.pt/brinquedos-personagem/pokemon/x-{pid}.html", "in_stock": stock}
+
+
+class IntegrationTests(unittest.TestCase):
+    def run_checks(self, cx_results, runs, eci_results=None):
+        scanners = {"cx": (fake_scanner(cx_results), 0)}
+        if eci_results is not None:
+            scanners["eci"] = (fake_scanner(eci_results), 19 * 60)
+        sent, states = [], []
+        with tempfile.TemporaryDirectory() as directory, patch.object(w, "ROOT", Path(directory)), \
+             patch.object(w.shops, "SCANNERS", scanners), patch.object(w, "scan", return_value=({"123": cont()}, 1)), \
+             patch.object(w, "notify", side_effect=lambda c, t, m, u=None, priority=3: sent.append((t, m)) or "ok"), \
+             patch.object(w.time, "sleep"):
+            w.save_json(Path(directory) / "state.json", w.plan_events({}, {"123": cont()}))
+            clock = 1_000_000.0
+            for _ in range(runs):
+                with patch.object(w.time, "time", return_value=clock):
+                    states.append(w.check_once({}))
+                clock += 300
+        return sent, states
+
+    def test_new_shop_baseline_then_new_listing_sold_out_and_restock(self):
+        sent, states = self.run_checks([{"cx:1": cxp(1)}, {"cx:1": cxp(1), "cx:2": cxp(2)},
+                                        {"cx:2": cxp(2)}, {"cx:1": cxp(1), "cx:2": cxp(2)}], runs=4)
+        titles = [t for t, _ in sent]
+        self.assertEqual(titles, ["Centroxogo: new Pokemon TCG product", "Centroxogo: Pokemon TCG back in stock!"])
+        self.assertIs(states[2]["products"]["cx:1"]["in_stock"], False)
+        self.assertIn("cx", states[0]["shop_baselines"])
+        self.assertNotIn("delivery address", sent[0][1])
+        self.assertEqual(states[-1]["last_count"], 1)
+
+    def test_failing_shop_does_not_stop_continente(self):
+        sent, states = self.run_checks([s.ShopError("down")] * 2, runs=2)
+        self.assertEqual(sent, [])
+        self.assertEqual(states[-1]["shop_errors"]["cx"], 2)
+        self.assertIn("123", states[-1]["products"])
+
+    def test_el_corte_ingles_waits_twenty_minutes_between_scans(self):
+        eci = {"eci:A1": {"id": "eci:A1", "shop": "eci", "name": "Pokémon TCG Booster", "price": 5.99,
+                          "url": "https://www.elcorteingles.pt/brinquedos/A1-x/", "in_stock": True}}
+        sent, states = self.run_checks([{}] * 5, runs=5, eci_results=[eci, eci])
+        self.assertIn("eci:A1", states[0]["products"])
+        self.assertEqual(states[3]["shop_last_scan"]["eci"], states[0]["shop_last_scan"]["eci"])
+        self.assertGreater(states[4]["shop_last_scan"]["eci"], states[0]["shop_last_scan"]["eci"])
+
+
+if __name__ == "__main__":
+    unittest.main()

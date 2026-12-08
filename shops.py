@@ -1,0 +1,157 @@
+"""Extra shops for the Pokemon TCG watcher: Centroxogo and El Corte Ingles.
+
+Each scanner returns {product_id: product} with ids prefixed by the shop key
+("cx:29827", "eci:A203815790") so they never clash with Continente's ids.
+Only pages the shops' robots.txt allows are read:
+- Centroxogo forbids /catalogsearch/ and /search/, so its Pokemon category
+  page is read instead (Magento, ?p=N pagination).
+- El Corte Ingles search lives at /search-nwx/ (allowed); its pages embed
+  product JSON with the seller (eci_provider) and cart status.
+"""
+from __future__ import annotations
+
+import html
+import json
+import re
+import time
+import unicodedata
+
+CX_CATEGORY = "https://www.centroxogo.pt/brinquedos-personagem/pokemon.html"
+ECI_SEARCH = "https://www.elcorteingles.pt/search-nwx/{page}?s=pokemon"
+ECI_SELLER = "El Corte Inglés"
+NAMES = {"cx": "Centroxogo", "eci": "El Corte Inglés"}
+
+CARD_WORDS = {"tcg", "cartas", "carta", "saqueta", "saquetas", "booster", "boosters",
+              "blister", "deck", "tin", "tins", "etb"}
+CARD_PHRASES = ("trading card", "elite trainer", "elite trainex")
+
+
+class ShopError(Exception):
+    pass
+
+
+def words(text):
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    return plain, set(re.findall(r"[a-z0-9]+", plain))
+
+
+def card_product(name):
+    """Pokemon plus a word that marks a trading-card product.
+
+    Other shops do not name cards like Continente ("Pokemon - Cartas TCG ..."),
+    e.g. "Pokemon Mega Evolution Delta Reign 1 saqueta (EN)" or
+    "Trading Card Game Pokemon: Delta Reign - Booster".
+    """
+    plain, found = words(name)
+    if "pokemon" not in found:
+        return False
+    return bool(found & CARD_WORDS) or any(p in plain for p in CARD_PHRASES)
+
+
+def shop_of(pid):
+    return pid.split(":", 1)[0] if ":" in str(pid) else "continente"
+
+
+# ---------------------------------------------------------------- Centroxogo
+
+def parse_centroxogo(page):
+    """Return (products, next_page_url) from one category page."""
+    blocks = page.split('<li class="item product product-item">')[1:]
+    products = {}
+    for block in blocks:
+        pid = re.search(r'id="product-item-info_(\d+)"', block)
+        link = re.search(r'<a class="product-item-link"\s+href="(https://www\.centroxogo\.pt/[^"]+\.html)"[^>]*>\s*(.*?)\s*</a>', block, re.S)
+        if not pid or not link:
+            raise ShopError("Centroxogo product layout changed")
+        name = html.unescape(re.sub(r"<[^>]+>", "", link.group(2))).strip()
+        price = re.search(r'data-price-type="finalPrice"[^>]*data-price-amount="([\d.]+)"', block) \
+            or re.search(r'data-price-amount="([\d.]+)"', block)
+        if 'class="stock unavailable"' in block:
+            in_stock = False
+        elif 'data-role="tocart-form"' in block:
+            in_stock = True
+        else:
+            in_stock = None
+        key = "cx:" + pid.group(1)
+        products[key] = {"id": key, "shop": "cx", "name": name,
+                         "price": float(price.group(1)) if price else None,
+                         "url": link.group(1), "in_stock": in_stock}
+    nxt = re.search(r'<a class="action\s+next"\s+href="([^"]+)"', page)
+    return products, html.unescape(nxt.group(1)) if nxt else None
+
+
+def scan_centroxogo(fetch, delay=1.5, max_pages=6):
+    products, url, seen = {}, CX_CATEGORY, set()
+    for _ in range(max_pages):
+        if url in seen or not url.startswith(CX_CATEGORY):
+            raise ShopError("Centroxogo pagination went somewhere unexpected")
+        seen.add(url)
+        found, nxt = parse_centroxogo(fetch(url))
+        if not found:
+            raise ShopError("Centroxogo category page had no products")
+        products.update(found)
+        if not nxt:
+            break
+        url = nxt
+        time.sleep(delay)
+    else:
+        raise ShopError("Centroxogo page limit reached")
+    return {k: p for k, p in products.items() if card_product(p["name"])}, len(seen)
+
+
+# ---------------------------------------------------------- El Corte Ingles
+
+def parse_eci(page):
+    """Return (products, total_pages) from one search page's embedded JSON."""
+    total = re.search(r'"current_page":\s*(\d+),[^}]*?"total_pages":\s*(\d+)', page)
+    if not total:
+        raise ShopError("El Corte Ingles search layout changed")
+    decoder, products = json.JSONDecoder(), {}
+    for match in re.finditer(r'\{"brand":', page):
+        try:
+            item, _ = decoder.raw_decode(page, match.start())
+        except ValueError:
+            continue
+        if not isinstance(item, dict) or "code_a" not in item or "name" not in item:
+            continue
+        code = str(item["code_a"])
+        if not re.fullmatch(r"A\d+", code):
+            continue
+        link = re.search(r'href="(/[a-z0-9-]+/' + code + r'-[^"?]*/)', page)
+        status = str(item.get("status") or "").upper()
+        key = "eci:" + code
+        products[key] = {
+            "id": key, "shop": "eci", "name": item["name"],
+            "price": (item.get("price") or {}).get("f_price"),
+            "url": "https://www.elcorteingles.pt" + link.group(1) if link else
+                   "https://www.elcorteingles.pt/search-nwx/?s=" + code,
+            "seller": item.get("eci_provider"),
+            "in_stock": True if status in ("ADD", "RESERVE") else None,
+            "preorder": status == "RESERVE",
+        }
+    return products, int(total.group(2))
+
+
+def scan_eci(fetch, delay=1.5, max_pages=30):
+    products, page_no, total = {}, 1, 1
+    while page_no <= total:
+        if page_no > max_pages:
+            raise ShopError("El Corte Ingles page limit reached")
+        url = ECI_SEARCH.format(page="" if page_no == 1 else f"{page_no}/")
+        found, total = parse_eci(fetch(url))
+        if not found:
+            raise ShopError("El Corte Ingles search page had no products")
+        products.update(found)
+        page_no += 1
+        if page_no <= total:
+            time.sleep(delay)
+    sold_by_eci = {k: p for k, p in products.items()
+                   if p.get("seller") == ECI_SELLER and card_product(p["name"])}
+    return sold_by_eci, page_no - 1
+
+
+SCANNERS = {
+    # key: (scanner, minimum seconds between scans)
+    "cx": (scan_centroxogo, 0),
+    "eci": (scan_eci, 19 * 60),
+}

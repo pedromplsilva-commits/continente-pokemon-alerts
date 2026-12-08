@@ -23,6 +23,17 @@ def config():
             "ntfy_server": "https://ntfy.sh", "ntfy_topic": "test-topic-0123456789"}
 
 
+
+_no_extra_shops = patch.object(w.shops, "SCANNERS", {})
+
+
+def setUpModule():
+    _no_extra_shops.start()
+
+
+def tearDownModule():
+    _no_extra_shops.stop()
+
 class MemoryRemote:
     def __init__(self):
         self.state = {"initialized": True, "products": {}, "pending": []}

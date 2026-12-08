@@ -1,4 +1,5 @@
-"""Continente Pokemon Cartas TCG alerts. Python 3.11+, no third-party packages."""
+"""Pokemon TCG stock alerts for Continente, Centroxogo and El Corte Ingles.
+Python 3.11+, no third-party packages."""
 from __future__ import annotations
 
 import argparse
@@ -19,6 +20,8 @@ import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 
+import shops
+
 ROOT = Path(__file__).resolve().parent
 SEARCH = "https://www.continente.pt/pesquisa/?q=pokemon"
 SEED = "https://www.continente.pt/produto/pokemon---cartas-tcg-sleeved-booster-delta-reign-9041780.html"
@@ -38,6 +41,13 @@ def pokemon(text):
     """Only titles containing the separate words Pokemon, Cartas and TCG."""
     plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
     return {"pokemon", "cartas", "tcg"}.issubset(set(re.findall(r"[a-z0-9]+", plain)))
+
+
+def matches(product):
+    """Continente keeps its strict title rule; other shops use shops.card_product."""
+    if product.get("shop"):
+        return shops.card_product(product["name"])
+    return pokemon(product["name"])
 
 
 def valid_product_url(url):
@@ -154,8 +164,8 @@ def request(url, *, payload=None):
     req = urllib.request.Request(url, data=payload, headers=headers)
     # No retries inside a scan: failures back off at the monitor level.
     with urllib.request.urlopen(req, timeout=35) as response:
-        if payload is None and urllib.parse.urlsplit(response.url).netloc != "www.continente.pt":
-            raise MonitorError("Continente redirected to an unexpected website")
+        if payload is None and urllib.parse.urlsplit(response.url).netloc != urllib.parse.urlsplit(url).netloc:
+            raise MonitorError("Shop redirected to an unexpected website")
         data = response.read(8_000_001)
         if len(data) > 8_000_000:
             raise MonitorError("Response is too large")
@@ -266,9 +276,9 @@ def scope_state(state):
     """Migrate broad Pokemon history and pending alerts to the TCG-only scope."""
     updated = copy.deepcopy(state)
     updated["products"] = {pid: p for pid, p in updated.get("products", {}).items()
-                           if pokemon(p["name"])}
+                           if matches(p)}
     updated["pending"] = [event for event in updated.get("pending", [])
-                          if pokemon(event["product"]["name"])]
+                          if matches(event["product"])]
     if state.get("product_scope") != PRODUCT_SCOPE:
         # A deliberate scope reduction must not trip the partial-scan guard.
         stamp = state.get("last_success")
@@ -277,10 +287,13 @@ def scope_state(state):
     return updated
 
 
-def plan_events(state, products):
-    """Update last-known stock only on known values; absence never means sold out."""
+def plan_events(state, products, quiet_shops=()):
+    """Update last-known stock only on known values; absence never means sold out.
+
+    Products from shops in quiet_shops are recorded without alerts (the first
+    scan of a newly added shop is its baseline)."""
     updated = scope_state(state)
-    products = {pid: p for pid, p in products.items() if pokemon(p["name"])}
+    products = {pid: p for pid, p in products.items() if matches(p)}
     known = updated.setdefault("products", {})
     pending = updated.setdefault("pending", [])
     stamp = now()
@@ -288,7 +301,7 @@ def plan_events(state, products):
     for pid, current in products.items():
         old = known.get(pid)
         reason = None
-        if not baseline:
+        if not baseline and shops.shop_of(pid) not in quiet_shops:
             if old is None:
                 reason = "new"
             elif old.get("in_stock") is False and current.get("in_stock") is True:
@@ -304,16 +317,20 @@ def plan_events(state, products):
                             "product": dict(current), "detected_at": stamp})
     updated["initialized"] = True
     updated["last_success"] = stamp
-    updated["last_count"] = len(products)
+    updated["last_count"] = sum(shops.shop_of(pid) == "continente" for pid in products)
     return updated
 
 
 def event_message(event):
     p = event["product"]
-    title = "Continente: Pokemon TCG back in stock!" if event["kind"] == "restock" else "Continente: new Pokemon TCG product"
+    shop = shops.NAMES.get(p.get("shop"), "Continente")
+    title = f"{shop}: Pokemon TCG back in stock!" if event["kind"] == "restock" else f"{shop}: new Pokemon TCG product"
     stock = {True: "Listed as in stock", False: "Listed, currently out of stock", None: "Stock not confirmed"}[p.get("in_stock")]
+    if p.get("in_stock") and p.get("preorder"):
+        stock = "Available to pre-order"
     price = f"EUR {float(p['price']):.2f}" if p.get("price") is not None else "Price unavailable"
-    message = f"{p['name']}\n{price} | {stock}\n{p['url']}\nDetected: {event['detected_at']}\nAvailability may vary by delivery address."
+    note = "\nAvailability may vary by delivery address." if not p.get("shop") else ""
+    message = f"{p['name']}\n{price} | {stock}\n{p['url']}\nDetected: {event['detected_at']}{note}"
     return title, message, p["url"]
 
 
@@ -387,16 +404,65 @@ def check_once(config):
         if page.get("in_stock") is True:
             LOG.info("Product page shows %s back in stock although search did not", pid)
             products[pid] = page
-    state = plan_events(old, products)
+    extra, quiet = scan_other_shops(config, old)
+    products.update(extra)
+    state = plan_events(old, products, quiet)
+    for key in quiet:
+        state.setdefault("shop_baselines", []).append(key)
     state["last_pages"] = pages
     # Commit changes and outbox together, before attempting network delivery.
     save_json(path, state)
+    continente = [p for pid, p in products.items() if shops.shop_of(pid) == "continente"]
     LOG.info("Scan complete: %s Pokemon products, %s pages, %s in stock, %s queued alerts",
-             len(products), pages, sum(p["in_stock"] is True for p in products.values()), len(state["pending"]))
+             len(continente), pages, sum(p["in_stock"] is True for p in continente), len(state["pending"]))
     if delivery_error is not None:
         raise MonitorError("Product scan saved; notification delivery is unavailable and alerts remain queued") from delivery_error
     drain_pending(config, state, path)
     return state
+
+
+def scan_other_shops(config, old):
+    """Scan Centroxogo and El Corte Ingles. A failing shop never stops the run.
+
+    Returns (products, quiet_shops). Products of a shop that is scanned in full
+    but no longer lists a product it showed as in stock are reported as out of
+    stock, because these shops drop sold-out items from their listings."""
+    enabled = config.get("shops", list(shops.SCANNERS))
+    last_scan = old.setdefault("shop_last_scan", {})
+    errors = old.setdefault("shop_errors", {})
+    found, quiet = {}, []
+    for key in enabled:
+        if key not in shops.SCANNERS:
+            continue
+        scanner, min_gap = shops.SCANNERS[key]
+        if time.time() - last_scan.get(key, 0) < min_gap:
+            continue
+        name = shops.NAMES[key]
+        try:
+            products, pages = scanner(request, delay=config.get("request_delay_seconds", 1.5))
+        except Exception as exc:
+            errors[key] = errors.get(key, 0) + 1
+            LOG.warning("%s check failed (%s in a row): %s", name, errors[key], error_summary(exc))
+            if errors[key] == 12:
+                try:
+                    notify(config, f"{name} check needs attention",
+                           f"The {name} check has failed 12 times in a row. Continente alerts still work.",
+                           priority=3)
+                except Exception:
+                    LOG.warning("Could not send the %s health notice", name)
+            continue
+        errors[key] = 0
+        last_scan[key] = time.time()
+        for pid, previous in old.get("products", {}).items():
+            if shops.shop_of(pid) == key and pid not in products and previous.get("in_stock") is True:
+                products[pid] = {k: previous[k] for k in ("id", "shop", "name", "price", "url") if k in previous}
+                products[pid]["in_stock"] = False
+        if key not in old.get("shop_baselines", []):
+            quiet.append(key)
+        LOG.info("%s scan: %s Pokemon TCG products, %s pages, %s in stock%s", name, len(products), pages,
+                 sum(p.get("in_stock") is True for p in products.values()), " (baseline, no alerts)" if key in quiet else "")
+        found.update(products)
+    return found, quiet
 
 
 def continente_refused(exc):

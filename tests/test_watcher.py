@@ -23,6 +23,17 @@ def tile(pid="123", out=False, button=True):
     <div><a href="/produto/pokemon-{pid}.html">Cards</a></div>{cart}</div>'''
 
 
+
+_no_extra_shops = patch.object(w.shops, "SCANNERS", {})
+
+
+def setUpModule():
+    _no_extra_shops.start()
+
+
+def tearDownModule():
+    _no_extra_shops.stop()
+
 class BehaviourTests(unittest.TestCase):
     def test_baseline_is_quiet(self):
         s = w.plan_events({}, {"123": product(stock=True)})
