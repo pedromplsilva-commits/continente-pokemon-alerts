@@ -6,41 +6,32 @@ jobs:
   debug:
     runs-on: ubuntu-latest
     steps:
-      - name: Inspect sites
+      - name: Inspect listings
         shell: python
         run: |
-          import re, urllib.request, urllib.error, time
+          import re, urllib.request, urllib.error, time, json
           H = {"User-Agent": "ContinentePokemonWatcher/1.0 (personal stock notifications)", "Accept-Language": "pt-PT,pt;q=0.9", "Accept": "text/html,application/xhtml+xml"}
           def get(url):
               try:
-                  r = urllib.request.urlopen(urllib.request.Request(url, headers=H), timeout=35)
-                  return r.status, r.url, r.read().decode("utf-8", "replace")
-              except urllib.error.HTTPError as e:
-                  return e.code, url, e.read().decode("utf-8", "replace")
-              except Exception as e:
-                  return "ERR", url, repr(e)
-          sites = {
-            "eci": ("https://www.elcorteingles.pt", ["/search/?s=pokemon+cartas+tcg", "/search-nwx/1/?s=pokemon+cartas+tcg", "/brinquedos/search/?s=pokemon"]),
-            "cx": ("https://www.centroxogo.pt", ["/search?q=pokemon+cartas+tcg", "/pesquisa?q=pokemon+cartas+tcg", "/catalogsearch/result/?q=pokemon+cartas+tcg", "/?s=pokemon+cartas+tcg&post_type=product", "/procurar?controller=search&s=pokemon+cartas+tcg"]),
-          }
-          for name, (base, paths) in sites.items():
-              s, u, robots = get(base + "/robots.txt")
-              print(f"\n######## {name} ROBOTS {s}"); print(re.sub(r"\n\s*\n", "\n", robots)[:1800])
-              time.sleep(2)
-              s, u, home = get(base + "/")
-              print(f"{name} HOME {s} {u} len={len(home)} platform: sfcc={'demandware' in home} shopify={'shopify' in home.lower()} magento={'magento' in home.lower()} presta={'prestashop' in home.lower()} woo={'woocommerce' in home.lower()} akamai={'akamai' in home.lower()} cf={'cloudflare' in home.lower() or 'cf-ray' in home.lower()}")
-              if s != 200: print(home[:500])
-              for m in re.finditer(r'<form[^>]*(search|pesquis)[^>]*>.*?</form>', home, re.I | re.S):
-                  print("  FORM:", re.sub(r"\s+", " ", m.group(0))[:500]); break
-              for path in paths:
-                  time.sleep(2)
-                  s, u, html = get(base + path)
-                  print(f"\n## {name} {path} -> {s} {u} len={len(html)}")
-                  if s != 200 or len(html) < 5000: print(html[:400]); continue
-                  for pat in [r'data-[a-z-]*(impression|gtm|product|pid|item)[a-z-]*=[\'"][^\'"]{0,250}', r'class="[^"]*(product-tile|product-item|product-card|product-miniature|product_list|js-product)[^"]*"', r'[^<>]{0,60}(Esgotad|Indispon|Adicionar|Sem stock|Em stock|Disponível|Avise-me|Comprar|Fora de stock|Pré-venda|Reservar)[^<>]{0,60}', r'[^<>]{0,40}(resultados|produtos|artigos)[^<>]{0,40}', r'[?&](start|sz|page|p)=\d+[^"]{0,60}', r'<script[^>]*application/ld\+json[^>]*>.{0,400}']:
-                      hits = list(dict.fromkeys(m.group(0) for m in re.finditer(pat, html, re.I | re.S)))
-                      print("==", pat[:60], len(hits))
-                      for h in hits[:8]: print("   ", re.sub(r"\s+", " ", h)[:300])
-                  k = next((html.find(x) for x in ["product-miniature", "product-tile", "product-item", "product-card", "data-pid"] if html.find(x) >= 0), html.lower().find("pok"))
-                  print("== sample:"); print(re.sub(r"\s+", " ", html[max(0,k-300):k+3000]))
-                  break
+                  r = urllib.request.urlopen(urllib.request.Request(url, headers=H), timeout=35); return r.status, r.url, r.read().decode("utf-8", "replace")
+              except urllib.error.HTTPError as e: return e.code, url, e.read().decode("utf-8", "replace")
+          sq = lambda s: re.sub(r"\s+", " ", s)
+          # Centroxogo
+          s, u, home = get("https://www.centroxogo.pt/")
+          cats = list(dict.fromkeys(re.findall(r'href="(https://www\.centroxogo\.pt/[^"]*pokemon[^"]*\.html)"', home, re.I)))
+          print("CX pokemon links:", cats[:15])
+          cat = next((c for c in cats if "tcg" in c), cats[0] if cats else None)
+          time.sleep(2); s, u, html = get(cat); print("\nCX CATEGORY", cat, s, len(html))
+          print("toolbar:", [sq(m) for m in re.findall(r'<p class="toolbar-amount"[^>]*>.*?</p>', html, re.S)][:2])
+          print("pages:", list(dict.fromkeys(re.findall(r'href="([^"]*[?&]p=\d+[^"]*)"', html)))[:6])
+          items = re.findall(r'<li class="item product product-item">(.*?)</li>\s*(?=<li class="item product product-item">|</ol>)', html, re.S)
+          print("items", len(items))
+          for it in items[:4]: print("  ITEM:", sq(it)[:1800]); print()
+          print("stock words:", {w: len(re.findall(w, html)) for w in ["Esgotado", "stock unavailable", "Sem stock", "Indisponível", "Adicionar ao carrinho", "tocart", "Pré-venda", "Pré-reserva", "Avisa-me", "out-of-stock", "in-stock"]})
+          # ECI
+          time.sleep(2); s, u, html = get("https://www.elcorteingles.pt/search-nwx/?s=pokemon+cartas+tcg"); print("\nECI SEARCH", s, len(html))
+          print("hrefs:", list(dict.fromkeys(re.findall(r'href="(https://www\.elcorteingles\.pt/[a-z-]+/A\d+[^"]*|/[a-z-]+/A\d+[^"]*)"', html)))[:12])
+          for key in ["__NUXT__", "__INITIAL_STATE__", "window.__", "dataLayer", "\"products\"", "product_id", "\"stock\"", "available", "esgotad", "Avisa-me", "Esgotado", "no-stock", "unavailable", "sold_out"]:
+              i = html.find(key); print(f"== {key}: count={html.count(key)}", sq(html[max(0,i-150):i+350]) if i >= 0 else "")
+          i = html.find("products_list")
+          print("\n== product list block:"); print(sq(html[i:i+6000]))
