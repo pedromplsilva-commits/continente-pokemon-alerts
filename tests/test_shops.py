@@ -141,11 +141,13 @@ class IntegrationTests(unittest.TestCase):
         self.assertNotIn("delivery address", sent[0][1])
         self.assertEqual(states[-1]["last_count"], 1)
 
-    def test_failing_shop_does_not_stop_continente(self):
-        sent, states = self.run_checks([s.ShopError("down")] * 2, runs=2)
+    def test_failing_shop_backs_off_and_does_not_stop_continente(self):
+        sent, states = self.run_checks([s.ShopError("down")] * 3 + [{"cx:1": cxp(1)}], runs=8)
         self.assertEqual(sent, [])
-        self.assertEqual(states[-1]["shop_errors"]["cx"], 2)
+        # Fails at runs 1, 2 (5 min later) and 4 (10 min later), then waits 20 min.
+        self.assertEqual([st["shop_errors"].get("cx") for st in states], [1, 2, 2, 3, 3, 3, 3, 0])
         self.assertIn("123", states[-1]["products"])
+        self.assertIn("cx:1", states[-1]["products"])
 
     def test_el_corte_ingles_waits_twenty_minutes_between_scans(self):
         eci = {"eci:A1": {"id": "eci:A1", "shop": "eci", "name": "Pokémon TCG Booster", "price": 5.99,

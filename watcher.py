@@ -430,28 +430,36 @@ def scan_other_shops(config, old):
     enabled = config.get("shops", list(shops.SCANNERS))
     last_scan = old.setdefault("shop_last_scan", {})
     errors = old.setdefault("shop_errors", {})
+    retry_after = old.setdefault("shop_retry_after", {})
     found, quiet = {}, []
     for key in enabled:
         if key not in shops.SCANNERS:
             continue
         scanner, min_gap = shops.SCANNERS[key]
-        if time.time() - last_scan.get(key, 0) < min_gap:
+        if time.time() - last_scan.get(key, 0) < min_gap or time.time() < retry_after.get(key, 0):
             continue
         name = shops.NAMES[key]
         try:
             products, pages = scanner(request, delay=config.get("request_delay_seconds", 1.5))
         except Exception as exc:
             errors[key] = errors.get(key, 0) + 1
-            LOG.warning("%s check failed (%s in a row): %s", name, errors[key], error_summary(exc))
-            if errors[key] == 12:
+            # Back off: 2x the normal gap per failure, at most 6 hours, so a
+            # shop that refuses the watcher is not asked again every run.
+            wait = min(6 * 3600, max(min_gap, 300) * 2 ** (errors[key] - 1))
+            retry_after[key] = time.time() + wait
+            LOG.warning("%s check failed (%s in a row): %s; next try in %s min",
+                        name, errors[key], error_summary(exc), round(wait / 60))
+            if errors[key] == 6:
                 try:
                     notify(config, f"{name} check needs attention",
-                           f"The {name} check has failed 12 times in a row. Continente alerts still work.",
+                           f"The {name} check has failed 6 times in a row and now retries every few hours. "
+                           "Alerts from the other shops still work.",
                            priority=3)
                 except Exception:
                     LOG.warning("Could not send the %s health notice", name)
             continue
         errors[key] = 0
+        retry_after.pop(key, None)
         last_scan[key] = time.time()
         for pid, previous in old.get("products", {}).items():
             if shops.shop_of(pid) == key and pid not in products and previous.get("in_stock") is True:

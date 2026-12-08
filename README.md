@@ -53,5 +53,5 @@ Each run also checks two more shops and sends their alerts to the same ntfy topi
 - **El Corte Inglés:** search results for "pokemon" (`/search-nwx/`), all pages, at most every 20 minutes. Only items sold by El Corte Inglés itself count. Sold-out items drop out of the results, so an in-stock item that disappears from a full scan is recorded as out of stock, and its return is a restock. Pre-orders count as available.
 - **Matching:** "Pokémon" plus a card word (TCG, cartas, saqueta, booster, blister, deck, tin, Elite Trainer, Trading Card). Continente keeps its own rule.
 - **First scan** of a shop is a silent baseline, so existing items do not alert.
-- **Failures:** a failing shop never stops the run or Continente's alerts. After 12 failures in a row you get one "needs attention" notice.
+- **Failures:** a failing shop never stops the run or Continente's alerts. It backs off (twice the wait after each failure, up to 6 hours) and resumes normally once the shop answers again. After 6 failures in a row you get one "needs attention" notice.
 - Turn shops off with `"shops": []` (or a subset such as `["cx"]`) in the config.
