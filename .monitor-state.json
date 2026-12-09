@@ -481,19 +481,6 @@
   },
   "pending": [
     {
-      "event_id": "b719eefe2c85c3330f0649bf",
-      "kind": "restock",
-      "product": {
-        "id": "cx:30495",
-        "shop": "cx",
-        "name": "Pokémon Delta Reign Display Booster 18 saquetas EN",
-        "price": 125.99,
-        "url": "https://www.centroxogo.pt/brinquedos-personagem/pokemon/pokemon-delta-reign-display-booster-18-saquetas-en-003pcdispb18.html",
-        "in_stock": true
-      },
-      "detected_at": "2026-12-09T09:45:57Z"
-    },
-    {
       "event_id": "7d0267028d666b757e3f2337",
       "kind": "restock",
       "product": {
@@ -513,7 +500,7 @@
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-09",
-  "deliveries_today": 3,
+  "deliveries_today": 4,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-09T09:15:41Z",
   "shop_last_scan": {
