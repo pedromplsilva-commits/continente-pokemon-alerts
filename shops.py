@@ -26,7 +26,14 @@ ECI_SEARCH = "https://www.elcorteingles.pt/search-nwx/{page}?s={query}"
 ECI_QUERIES = ("cartas pokemon", "trading card game pokemon", "pokemon tcg")
 ECI_DELAY = 5
 ECI_SELLER = "El Corte Inglés"
-NAMES = {"cx": "Centroxogo", "eci": "El Corte Inglés"}
+WOOK_SEARCH = "https://www.wook.pt/pesquisa?keyword=pokemon+tcg"
+AUCHAN_CATEGORY = ("https://www.auchan.pt/pt/papelaria-livraria-e-experiencias/"
+                   "revistas-jornais-e-cromos/cartas-e-cromos-colecionaveis/?sz=96")
+NAMES = {"cx": "Centroxogo", "eci": "El Corte Inglés", "wook": "Wook", "auchan": "Auchan"}
+# Shops whose complete scan drops sold-out items: an in-stock product that
+# disappears is recorded as out of stock. Wook's search is a single page of
+# results, so a product falling off it says nothing about its stock.
+MISSING_IS_SOLD_OUT = {"cx", "eci"}
 
 CARD_WORDS = {"tcg", "cartas", "carta", "saqueta", "saquetas", "booster", "boosters",
               "blister", "deck", "tin", "tins", "etb"}
@@ -161,8 +168,86 @@ def scan_eci(fetch, delay=1.5, max_pages=5):
     return sold_by_eci, requests_made
 
 
+# ------------------------------------------------------------------- Wook
+
+def parse_wook(page):
+    """Wook search results: each item says DISPONÍVEL or ESGOTADO OU NÃO DISPONÍVEL."""
+    if 'class="results' not in page:
+        raise ShopError("Wook search layout changed")
+    products = {}
+    for item in page.split('<li class="product d-flex">')[1:]:
+        link = re.search(r'<a target="_self" class="cover" href="(/(merchandising|jogos-e-brinquedos)/[^"]+/(\d+))" aria-label="([^"]+)"', item)
+        if not link:
+            continue  # books and other non-merchandise results
+        text = html.unescape(re.sub(r"<[^>]+>", " ", item))
+        upper = text.upper()
+        if "ESGOTADO" in upper or "NÃO DISPONÍVEL" in upper:
+            in_stock = False
+        elif "DISPONÍVEL" in upper or "PRÉ-LANÇAMENTO" in upper or "PRÉ-VENDA" in upper:
+            in_stock = True
+        else:
+            in_stock = None
+        prices = [float(x.replace(".", "").replace(",", ".")) for x in re.findall(r"(\d{1,4},\d{2})\s*€", text)]
+        key = "wook:" + link.group(3)
+        products[key] = {"id": key, "shop": "wook", "name": html.unescape(link.group(4)).strip(),
+                         "price": min(prices) if prices else None,
+                         "url": "https://www.wook.pt" + link.group(1), "in_stock": in_stock,
+                         "preorder": "PRÉ-LANÇAMENTO" in upper or "PRÉ-VENDA" in upper}
+    return products
+
+
+def scan_wook(fetch, delay=1.5):
+    products = parse_wook(fetch(WOOK_SEARCH))
+    if not products:
+        raise ShopError("Wook search had no products")
+    return {k: p for k, p in products.items() if card_product(p["name"])}, 1
+
+
+# ----------------------------------------------------------------- Auchan
+
+def parse_auchan(page):
+    """Auchan collectible cards category (its robots.txt disallows search)."""
+    tiles = page.split('class="product-tile auc-product-tile')[1:]
+    if not tiles:
+        raise ShopError("Auchan category layout changed")
+    products = {}
+    for tile in tiles:
+        data = re.search(r'data-gtm="([^"]+)"', tile)
+        if not data:
+            raise ShopError("Auchan product data missing")
+        info = json.loads(html.unescape(data.group(1)))
+        pid = str(info.get("id") or "")
+        if not re.fullmatch(r"\d+", pid):
+            raise ShopError("Auchan product id missing")
+        link = re.search(r'href="((?:https://www\.auchan\.pt)?/pt/[^"]+?\.html)"', tile)
+        if "unavailable" in tile:
+            in_stock = False
+        elif "auc-js-add-to-cart" in tile:
+            in_stock = True
+        else:
+            in_stock = None
+        url = link.group(1) if link else None
+        if url and url.startswith("/"):
+            url = "https://www.auchan.pt" + url
+        key = "auchan:" + pid
+        products[key] = {"id": key, "shop": "auchan", "name": info.get("name", "").strip(),
+                         "price": float(info["price"]) if info.get("price") else None,
+                         "url": url or AUCHAN_CATEGORY, "in_stock": in_stock}
+    total = re.search(r"de\s*(\d+)\s*resultados", page)
+    if total and len(products) < int(total.group(1)):
+        raise ShopError(f"Auchan returned {len(products)} of {total.group(1)} products")
+    return products
+
+
+def scan_auchan(fetch, delay=1.5):
+    products = parse_auchan(fetch(AUCHAN_CATEGORY))
+    return {k: p for k, p in products.items() if card_product(p["name"])}, 1
+
+
 SCANNERS = {
     # key: (scanner, minimum seconds between scans)
     "cx": (scan_centroxogo, 0),
     "eci": (scan_eci, 9 * 60),
+    "wook": (scan_wook, 0),
+    "auchan": (scan_auchan, 0),
 }

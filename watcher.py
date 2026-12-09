@@ -475,7 +475,8 @@ def scan_other_shops(config, old):
         retry_after.pop(key, None)
         last_scan[key] = time.time()
         for pid, previous in old.get("products", {}).items():
-            if shops.shop_of(pid) == key and pid not in products and previous.get("in_stock") is True:
+            if (key in shops.MISSING_IS_SOLD_OUT and shops.shop_of(pid) == key
+                    and pid not in products and previous.get("in_stock") is True):
                 products[pid] = {k: previous[k] for k in ("id", "shop", "name", "price", "url") if k in previous}
                 products[pid]["in_stock"] = False
         if key not in old.get("shop_baselines", []):
