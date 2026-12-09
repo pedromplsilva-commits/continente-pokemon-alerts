@@ -459,28 +459,14 @@
       "last_seen": "2026-12-09T09:25:54Z"
     }
   },
-  "pending": [
-    {
-      "event_id": "203f4b25be386912a055471b",
-      "kind": "restock",
-      "product": {
-        "id": "cx:30488",
-        "shop": "cx",
-        "name": "Pokemon TCG Delta Reign Booster Bundle (EN)",
-        "price": 39.99,
-        "url": "https://www.centroxogo.pt/brinquedos-personagem/pokemon/pokemon-tcg-delta-reign-booster-bundle-en-003pc10439101.html",
-        "in_stock": true
-      },
-      "detected_at": "2026-12-09T09:25:54Z"
-    }
-  ],
+  "pending": [],
   "initialized": true,
   "last_success": "2026-12-09T09:25:54Z",
   "last_count": 30,
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-09",
-  "deliveries_today": 0,
+  "deliveries_today": 1,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-09T09:15:41Z",
   "shop_last_scan": {
