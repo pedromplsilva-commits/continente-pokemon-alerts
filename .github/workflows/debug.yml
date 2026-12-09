@@ -18,16 +18,15 @@ jobs:
                   return r.status, r.url, b.decode("utf-8", "replace")
               except urllib.error.HTTPError as e: return e.code, url, ""
           sq = lambda s: re.sub(r"\s+", " ", s)
-          s, u, idx = get("https://www.auchan.pt/sitemap_index.xml")
+          idx = ""
           maps = re.findall(r"<loc>([^<]+)</loc>", idx); print("sitemaps", s, len(maps), [m for m in maps if "categ" in m.lower()][:5] or maps[:8])
           cats = []
-          for m in [m for m in maps if "categ" in m.lower()][:3] or maps[:3]:
+          for m in []:
               time.sleep(2); s, u, x = get(m)
               locs = re.findall(r"<loc>([^<]+)</loc>", x)
               cats += [l for l in locs if re.search(r"carta|cromo|colecion|trading", l, re.I)]
           print("card category urls:", cats[:15])
-          cat = next((c for c in cats if "cartas" in c), cats[0] if cats else None)
-          if not cat: raise SystemExit
+          cat = "https://www.auchan.pt/pt/papelaria-livraria-e-experiencias/revistas-jornais-e-cromos/cartas-e-cromos-colecionaveis/"
           time.sleep(3); s, u, page = get(cat)
           tiles = re.findall(r'data-pid="(\d+)"[^>]*?data-gtm="([^"]+)"', page)
           cnt = re.search(r'\d+\s*-\s*\d+\s*de\s*\d+\s*resultados|\d+ resultados', page)
