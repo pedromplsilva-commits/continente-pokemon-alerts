@@ -1,4 +1,4 @@
-name: Debug Wook and Auchan
+name: Debug Auchan category
 on: workflow_dispatch
 permissions:
   contents: read
@@ -6,38 +6,36 @@ jobs:
   debug:
     runs-on: ubuntu-latest
     steps:
-      - name: Details
+      - name: Auchan category
         shell: python
         run: |
-          import re, urllib.request, urllib.error, time, html as h, json
-          H = {"User-Agent": "ContinentePokemonWatcher/1.0 (personal stock notifications)", "Accept-Language": "pt-PT,pt;q=0.9", "Accept": "text/html,application/xhtml+xml"}
+          import re, urllib.request, urllib.error, time, html as h, json, gzip
+          H = {"User-Agent": "ContinentePokemonWatcher/1.0 (personal stock notifications)", "Accept-Language": "pt-PT,pt;q=0.9", "Accept": "text/html,application/xhtml+xml,application/xml"}
           def get(url):
               try:
-                  r = urllib.request.urlopen(urllib.request.Request(url, headers=H), timeout=35); return r.status, r.url, r.read().decode("utf-8", "replace")
+                  r = urllib.request.urlopen(urllib.request.Request(url, headers=H), timeout=35); b = r.read()
+                  if b[:2] == b"\x1f\x8b": b = gzip.decompress(b)
+                  return r.status, r.url, b.decode("utf-8", "replace")
               except urllib.error.HTTPError as e: return e.code, url, ""
           sq = lambda s: re.sub(r"\s+", " ", s)
-          # Auchan: find the collectible cards category from the brinquedos menu / product data
-          s, u, home = get("https://www.auchan.pt/pt/brinquedos/")
-          cats = sorted(set(re.findall(r'href="(https://www\.auchan\.pt/pt/brinquedos/[^"?#]*(?:carta|cromo|colecion)[^"?#]*)"', home, re.I)))
-          print("AUCHAN brinquedos", s, "card cats:", cats[:10])
-          for cat in cats[:2]:
-              time.sleep(3); s, u, page = get(cat)
-              tiles = re.findall(r'data-pid="(\d+)"[^>]*?data-gtm="([^"]+)"', page)
-              cnt = re.search(r'(\d+)\s*-\s*(\d+)\s*de\s*(\d+)\s*resultados', page) or re.search(r'(\d+) resultados', page)
-              print(f"\nCAT {cat} -> {s} tiles={len(tiles)} count={cnt.group(0) if cnt else None}")
-              print("more/pagination:", list(dict.fromkeys(re.findall(r'(?:href|data-url)="([^"]*(?:start|sz)=[^"]*)"', page)))[:4])
-              for pid, g in tiles:
-                  d = json.loads(h.unescape(g)); i = page.find(f'data-pid="{pid}"'); blk = page[i:i+6000]
-                  oos = [w for w in ["Indisponível", "Esgotado", "auc-product-tile--unavailable", "unavailable", "Avise-me", "out-of-stock", "Sem stock", "auc-button__add-to-cart", "add-to-cart"] if w in blk]
-                  print(f"  {pid} | {d.get('name')} | {d.get('price')} | {d.get('category')} | {oos}")
-              k = page.find("auc-product-tile__prices"); print("TILE SNIP:", sq(page[k-200:k+2500]) if k > 0 else None)
-          # Wook
-          time.sleep(3); s, u, page = get("https://www.wook.pt/pesquisa?keyword=pokemon+tcg")
-          items = page.split('<li class="product d-flex">')[1:]
-          print(f"\nWOOK items={len(items)} total:", [sq(x) for x in re.findall(r'[^<>]{0,40}\b\d+\s+(?:resultados|artigos|produtos)[^<>]{0,30}', page)][:3])
-          print("pagination:", list(dict.fromkeys(re.findall(r'href="([^"]*pesquisa[^"]*(?:pagina|page|p)=\d+[^"]*)"', page)))[:4])
-          for it in items:
-              name = re.search(r'aria-label="([^"]+)"', it); href = re.search(r'href="(/merchandising/[^"]+|/[a-z-]+/[^"]+/\d+)"', it)
-              price = re.findall(r'(\d+,\d{2})\s*€', it); status = re.findall(r'\b(DISPONÍVEL[^<]{0,30}|ESGOTADO[^<]{0,30}|PRÉ-LANÇAMENTO[^<]{0,30}|INDISPONÍVEL[^<]{0,30}|Disponível[^<]{0,40}|Esgotado[^<]{0,30})', it)
-              print(f"  {h.unescape(name.group(1)) if name else '?'} | {href.group(1) if href else '?'} | {price[:3]} | {[sq(x) for x in status][:2]}")
-          if items: print("WOOK ITEM SNIP:", sq(items[0])[:3000])
+          s, u, idx = get("https://www.auchan.pt/sitemap_index.xml")
+          maps = re.findall(r"<loc>([^<]+)</loc>", idx); print("sitemaps", s, len(maps), [m for m in maps if "categ" in m.lower()][:5] or maps[:8])
+          cats = []
+          for m in [m for m in maps if "categ" in m.lower()][:3] or maps[:3]:
+              time.sleep(2); s, u, x = get(m)
+              locs = re.findall(r"<loc>([^<]+)</loc>", x)
+              cats += [l for l in locs if re.search(r"carta|cromo|colecion|trading", l, re.I)]
+          print("card category urls:", cats[:15])
+          cat = next((c for c in cats if "cartas" in c), cats[0] if cats else None)
+          if not cat: raise SystemExit
+          time.sleep(3); s, u, page = get(cat)
+          tiles = re.findall(r'data-pid="(\d+)"[^>]*?data-gtm="([^"]+)"', page)
+          cnt = re.search(r'\d+\s*-\s*\d+\s*de\s*\d+\s*resultados|\d+ resultados', page)
+          print(f"\nCAT {cat} -> {s} tiles={len(tiles)} {cnt.group(0) if cnt else None}")
+          print("pagination:", list(dict.fromkeys(re.findall(r'(?:href|data-url)="([^"]*(?:start|sz)=[^"]*)"', page)))[:4])
+          for pid, g in tiles:
+              d = json.loads(h.unescape(g)); i = page.find(f'data-pid="{pid}"'); j = page.find('data-pid="', i + 20); blk = page[i:j if j > 0 else i + 8000]
+              flags = [w for w in ["Indisponível online", "Indisponível", "Esgotado", "unavailable", "auc-js-add-to-cart", "add-to-cart", "Adicionar", "disabled"] if w in blk]
+              print(f"  {pid} | {d.get('name')} | {d.get('price')} | {d.get('brand')} | {flags}")
+          un = page.find("Indisponível"); print("UNAVAIL SNIP:", sq(page[max(0,un-1500):un+300]) if un > 0 else None)
+          k = page.find("auc-product-tile__prices"); print("TILE SNIP:", sq(page[k:k+2500]) if k > 0 else None)
