@@ -97,6 +97,55 @@ class ElCorteInglesTests(unittest.TestCase):
             s.scan_eci(lambda url: "<html></html>")
 
 
+def wook_item(pid, name, status, price=None, kind="merchandising"):
+    money = f'<span class="price">{price} €</span>' if price else ""
+    return (f'<li class="product d-flex"> <div class="d-flex flex"> <a target="_self"\n class="cover"\n'
+            f' href="/{kind}/{name.lower().replace(" ", "-")}/{pid}" aria-label="{name}" tabindex="-1"></a>'
+            f'<div class="info">{money}<span class="status">{status}</span></div></div></li>')
+
+
+def auchan_tile(pid, name, price, available=True):
+    gtm = json.dumps({"name": name, "id": str(pid), "price": str(price), "brand": "POKÉMON"}).replace('"', "&quot;")
+    state = ('<button type="button" class="auc-button__circle auc-js-add-to-cart">' if available
+             else '<div class="auc-product-tile--unavailable">')
+    return (f'<div class="product-tile auc-product-tile auc-js-product-tile " data-pid="{pid}" data-gtm="{gtm}">'
+            f'<a href="/pt/papelaria/cartas/{pid}.html">x</a>{state}</div>')
+
+
+class WookTests(unittest.TestCase):
+    def test_reads_stock_and_skips_books(self):
+        page = ('<ul class="results d-flex">' + wook_item(1, "Cartas Pokémon TCG - Mega Brave Booster (JP)", "DISPONÍVEL", "7,99")
+                + wook_item(2, "Pokémon TCG: Stacking Tin 2025 (Sortido)", "ESGOTADO OU NÃO DISPONÍVEL")
+                + wook_item(3, "How To Play Pokemon Tcg", "ESGOTADO OU NÃO DISPONÍVEL", kind="livro") + "</ul>")
+        products, count = s.scan_wook(lambda url: page)
+        self.assertEqual(set(products), {"wook:1", "wook:2"})
+        self.assertIs(products["wook:1"]["in_stock"], True)
+        self.assertEqual(products["wook:1"]["price"], 7.99)
+        self.assertIs(products["wook:2"]["in_stock"], False)
+        self.assertTrue(products["wook:1"]["url"].startswith("https://www.wook.pt/merchandising/"))
+
+    def test_layout_change_raises(self):
+        with self.assertRaises(s.ShopError):
+            s.scan_wook(lambda url: "<html></html>")
+
+
+class AuchanTests(unittest.TestCase):
+    def test_reads_category_and_keeps_pokemon_cards(self):
+        page = ("<div>1 - 3 de 3 resultados</div>" + auchan_tile(4093631, "PACK 1 BOOSTER POKÉMON DELTA REIGN MODELOS SORTIDOS", 5.99)
+                + auchan_tile(4073715, "SAQUETA DRAGON BALL DAIMA TRADING CARDS", 1.00)
+                + auchan_tile(4099999, "POKÉMON ELITE TRAINER BOX DELTA REIGN", 69.99, available=False))
+        products, _ = s.scan_auchan(lambda url: page)
+        self.assertEqual(set(products), {"auchan:4093631", "auchan:4099999"})
+        self.assertIs(products["auchan:4093631"]["in_stock"], True)
+        self.assertIs(products["auchan:4099999"]["in_stock"], False)
+        self.assertEqual(products["auchan:4093631"]["url"], "https://www.auchan.pt/pt/papelaria/cartas/4093631.html")
+
+    def test_incomplete_category_raises(self):
+        page = "<div>1 - 1 de 30 resultados</div>" + auchan_tile(1, "POKÉMON BOOSTER", 5.99)
+        with self.assertRaises(s.ShopError):
+            s.scan_auchan(lambda url: page)
+
+
 def fake_scanner(results):
     calls = iter(results)
     def scanner(fetch, delay=0):
@@ -125,6 +174,7 @@ class IntegrationTests(unittest.TestCase):
         sent, states = [], []
         with tempfile.TemporaryDirectory() as directory, patch.object(w, "ROOT", Path(directory)), \
              patch.object(w.shops, "SCANNERS", scanners), patch.object(w, "scan", return_value=({"123": cont()}, 1)), \
+             patch.object(w, "detail", return_value=cont()), \
              patch.object(w, "notify", side_effect=lambda c, t, m, u=None, priority=3: sent.append((t, m)) or "ok"), \
              patch.object(w.time, "sleep"):
             w.save_json(Path(directory) / "state.json", w.plan_events({}, {"123": cont()}))
@@ -152,6 +202,20 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual([st["shop_errors"].get("cx") for st in states], [1, 2, 2, 3, 3, 3, 3, 0])
         self.assertIn("123", states[-1]["products"])
         self.assertIn("cx:1", states[-1]["products"])
+
+    def test_wook_item_falling_off_results_is_not_sold_out(self):
+        item = {"id": "wook:1", "shop": "wook", "name": "Cartas Pokémon TCG - Booster (JP)", "price": 5.99,
+                "url": "https://www.wook.pt/merchandising/x/1", "in_stock": True}
+        scanners = {"wook": (fake_scanner([{"wook:1": item}, {}, {"wook:1": item}]), 0)}
+        sent = []
+        with tempfile.TemporaryDirectory() as directory, patch.object(w, "ROOT", Path(directory)), \
+             patch.object(w.shops, "SCANNERS", scanners), patch.object(w, "scan", return_value=({"123": cont()}, 1)), \
+             patch.object(w, "detail", return_value=cont()), \
+             patch.object(w, "notify", side_effect=lambda *a, **k: sent.append(a[1]) or "ok"), patch.object(w.time, "sleep"):
+            w.save_json(Path(directory) / "state.json", w.plan_events({}, {"123": cont()}))
+            states = [w.check_once({}) for _ in range(3)]
+        self.assertIs(states[1]["products"]["wook:1"]["in_stock"], True)
+        self.assertEqual(sent, [])
 
     def test_el_corte_ingles_waits_ten_minutes_between_scans(self):
         eci = {"eci:A1": {"id": "eci:A1", "shop": "eci", "name": "Pokémon TCG Booster", "price": 5.99,
