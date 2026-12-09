@@ -176,8 +176,10 @@ def parse_wook(page):
         raise ShopError("Wook search layout changed")
     products = {}
     for item in page.split('<li class="product d-flex">')[1:]:
-        link = re.search(r'<a target="_self" class="cover" href="(/(merchandising|jogos-e-brinquedos)/[^"]+/(\d+))" aria-label="([^"]+)"', item)
-        if not link:
+        tag = re.search(r'<a\s[^>]*class="cover"[^>]*>', item)
+        href = re.search(r'href="(/(?:merchandising|jogos-e-brinquedos)/[^"]+/(\d+))"', tag.group(0)) if tag else None
+        label = re.search(r'aria-label="([^"]+)"', tag.group(0)) if tag else None
+        if not href or not label:
             continue  # books and other non-merchandise results
         text = html.unescape(re.sub(r"<[^>]+>", " ", item))
         upper = text.upper()
@@ -188,10 +190,10 @@ def parse_wook(page):
         else:
             in_stock = None
         prices = [float(x.replace(".", "").replace(",", ".")) for x in re.findall(r"(\d{1,4},\d{2})\s*€", text)]
-        key = "wook:" + link.group(3)
-        products[key] = {"id": key, "shop": "wook", "name": html.unescape(link.group(4)).strip(),
+        key = "wook:" + href.group(2)
+        products[key] = {"id": key, "shop": "wook", "name": html.unescape(label.group(1)).strip(),
                          "price": min(prices) if prices else None,
-                         "url": "https://www.wook.pt" + link.group(1), "in_stock": in_stock,
+                         "url": "https://www.wook.pt" + href.group(1), "in_stock": in_stock,
                          "preorder": "PRÉ-LANÇAMENTO" in upper or "PRÉ-VENDA" in upper}
     return products
 

@@ -7,12 +7,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Wook markup
+      - name: Run Wook scanner
         run: |
           python - <<'PY'
-          import re, watcher as w, shops
-          page = w.request(shops.WOOK_SEARCH)
-          print("len", len(page), "results" in page, page.count('<li class="product d-flex">'), page.count('class="cover"'))
-          i = page.find('class="cover"'); print("COVER:", re.sub(r"\s+", " ", page[max(0, i-200):i+400]))
-          j = page.find('<li class="product'); print("LI:", re.sub(r"\s+", " ", page[j:j+300]))
+          import watcher as w, shops
+          products, n = shops.scan_wook(w.request)
+          print(f"wook: {len(products)} card products, {sum(p['in_stock'] is True for p in products.values())} in stock")
+          for p in products.values(): print("  ", p["id"], "|", p["name"], "|", p["price"], "|", p["in_stock"])
           PY
