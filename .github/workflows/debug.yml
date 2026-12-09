@@ -7,18 +7,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Run Wook and Auchan scanners
+      - name: Wook markup
         run: |
           python - <<'PY'
-          import time, watcher as w, shops
-          for name, scan in [("wook", shops.scan_wook), ("auchan", shops.scan_auchan)]:
-              try:
-                  products, n = scan(w.request)
-              except Exception as e:
-                  print(name, "FAILED", type(e).__name__, e); continue
-              print(f"{name}: {len(products)} card products, {sum(p['in_stock'] is True for p in products.values())} in stock")
-              for p in products.values(): print("  ", p["id"], "|", p["name"], "|", p["price"], "|", p["in_stock"], "|", p["url"])
-              time.sleep(3)
-          raw = shops.parse_auchan(w.request(shops.AUCHAN_CATEGORY))
-          print("auchan all items:", len(raw), "unavailable:", [p["name"] for p in raw.values() if p["in_stock"] is False], "unknown:", [p["name"] for p in raw.values() if p["in_stock"] is None])
+          import re, watcher as w, shops
+          page = w.request(shops.WOOK_SEARCH)
+          print("len", len(page), "results" in page, page.count('<li class="product d-flex">'), page.count('class="cover"'))
+          i = page.find('class="cover"'); print("COVER:", re.sub(r"\s+", " ", page[max(0, i-200):i+400]))
+          j = page.find('<li class="product'); print("LI:", re.sub(r"\s+", " ", page[j:j+300]))
           PY
