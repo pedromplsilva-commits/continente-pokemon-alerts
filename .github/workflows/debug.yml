@@ -18,7 +18,7 @@ jobs:
                   return r.status, r.url, b.decode("utf-8", "replace")
               except urllib.error.HTTPError as e: return e.code, url, ""
           sq = lambda s: re.sub(r"\s+", " ", s)
-          idx = ""
+          idx = ""; s = 0
           maps = re.findall(r"<loc>([^<]+)</loc>", idx); print("sitemaps", s, len(maps), [m for m in maps if "categ" in m.lower()][:5] or maps[:8])
           cats = []
           for m in []:
