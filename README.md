@@ -55,3 +55,11 @@ Each run also checks two more shops and sends their alerts to the same ntfy topi
 - **First scan** of a shop is a silent baseline, so existing items do not alert.
 - **Failures:** a failing shop never stops the run or Continente's alerts. It backs off (twice the wait after each failure, up to 6 hours) and resumes normally once the shop answers again. After 6 failures in a row you get one "needs attention" notice.
 - Turn shops off with `"shops": []` (or a subset such as `["cx"]`) in the config.
+
+## In-stock alerts only
+
+Alerts are only sent for products you can buy right now:
+
+- **New listing in stock:** "new Pokemon TCG product in stock".
+- **New listing out of stock:** recorded silently. The first time it becomes available you get "now in stock".
+- **Restock:** a product that was in stock before, sold out and came back: "back in stock".

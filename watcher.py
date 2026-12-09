@@ -295,7 +295,11 @@ def plan_events(state, products, quiet_shops=()):
     """Update last-known stock only on known values; absence never means sold out.
 
     Products from shops in quiet_shops are recorded without alerts (the first
-    scan of a newly added shop is its baseline)."""
+    scan of a newly added shop is its baseline).
+
+    Alerts only go out for products that are in stock: a new listing that is
+    out of stock (or of unknown stock) is recorded silently and alerts as
+    "now in stock" the first time it becomes available."""
     updated = scope_state(state)
     products = {pid: p for pid, p in products.items() if matches(p)}
     known = updated.setdefault("products", {})
@@ -305,14 +309,18 @@ def plan_events(state, products, quiet_shops=()):
     for pid, current in products.items():
         old = known.get(pid)
         reason = None
-        if not baseline and shops.shop_of(pid) not in quiet_shops:
+        if not baseline and shops.shop_of(pid) not in quiet_shops and current.get("in_stock") is True:
             if old is None:
                 reason = "new"
-            elif old.get("in_stock") is False and current.get("in_stock") is True:
-                reason = "restock"
+            elif old.get("in_stock") is not True:
+                reason = "instock" if old.get("never_in_stock") else "restock"
         record = dict(current)
         if record.get("in_stock") is None and old:
             record["in_stock"] = old.get("in_stock")
+        if record.get("in_stock") is True:
+            record.pop("never_in_stock", None)
+        elif (old is None and not baseline and shops.shop_of(pid) not in quiet_shops) or (old and old.get("never_in_stock")):
+            record["never_in_stock"] = True
         record["first_seen"] = old.get("first_seen", stamp) if old else stamp
         record["last_seen"] = stamp
         known[pid] = record
@@ -328,7 +336,8 @@ def plan_events(state, products, quiet_shops=()):
 def event_message(event):
     p = event["product"]
     shop = shops.NAMES.get(p.get("shop"), "Continente")
-    title = f"{shop}: Pokemon TCG back in stock!" if event["kind"] == "restock" else f"{shop}: new Pokemon TCG product"
+    title = {"restock": f"{shop}: Pokemon TCG back in stock!",
+             "instock": f"{shop}: Pokemon TCG now in stock!"}.get(event["kind"], f"{shop}: new Pokemon TCG product in stock")
     stock = {True: "Listed as in stock", False: "Listed, currently out of stock", None: "Stock not confirmed"}[p.get("in_stock")]
     if p.get("in_stock") and p.get("preorder"):
         stock = "Available to pre-order"
@@ -378,7 +387,7 @@ def check_once(config):
     unconfirmed = []
     for pid, p in list(products.items()):
         previous = old.get("products", {}).get(pid)
-        if not previous or previous.get("in_stock") is not False:
+        if not previous or previous.get("in_stock") is True:
             continue
         if p.get("in_stock") is True:
             time.sleep(config.get("request_delay_seconds", 1.5))

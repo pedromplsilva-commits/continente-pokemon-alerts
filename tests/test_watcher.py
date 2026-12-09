@@ -40,14 +40,31 @@ class BehaviourTests(unittest.TestCase):
         self.assertTrue(s["initialized"])
         self.assertEqual(s["pending"], [])
 
-    def test_new_product_alert_even_when_unavailable(self):
-        s = w.plan_events({"initialized": True}, {"123": product()})
+    def test_new_listing_alerts_only_when_in_stock(self):
+        s = w.plan_events({"initialized": True}, {"123": product(stock=True)})
         self.assertEqual(s["pending"][0]["kind"], "new")
-        self.assertIn("currently out of stock", w.event_message(s["pending"][0])[1])
+        title, message, _ = w.event_message(s["pending"][0])
+        self.assertIn("in stock", title)
+        self.assertIn("Listed as in stock", message)
+
+    def test_out_of_stock_new_listing_is_silent_until_available(self):
+        for first in (False, None):
+            with self.subTest(first=first):
+                s = w.plan_events({"initialized": True}, {"123": product(stock=first)})
+                self.assertEqual(s["pending"], [])
+                s = w.plan_events(s, {"123": product(stock=False)})
+                self.assertEqual(s["pending"], [])
+                s = w.plan_events(s, {"123": product(stock=True)})
+                self.assertEqual([e["kind"] for e in s["pending"]], ["instock"])
+                self.assertIn("now in stock", w.event_message(s["pending"][0])[0])
+                self.assertNotIn("never_in_stock", s["products"]["123"])
+                s = w.plan_events(s, {"123": product(stock=False)})
+                s = w.plan_events(s, {"123": product(stock=True)})
+                self.assertEqual([e["kind"] for e in s["pending"]], ["instock", "restock"])
 
     def test_repeated_checks_do_not_duplicate_alerts(self):
-        s = w.plan_events({"initialized": True}, {"123": product()})
-        s = w.plan_events(s, {"123": product()})
+        s = w.plan_events({"initialized": True}, {"123": product(stock=True)})
+        s = w.plan_events(s, {"123": product(stock=True)})
         self.assertEqual(len(s["pending"]), 1)
 
     def test_restock_transition_only_once(self):
@@ -141,7 +158,7 @@ class BehaviourTests(unittest.TestCase):
     def test_failed_delivery_keeps_outbox_for_retry(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "state.json"
-            s = w.plan_events({"initialized": True}, {"123": product()})
+            s = w.plan_events({"initialized": True}, {"123": product(stock=True)})
             w.save_json(path, s)
             with patch.object(w, "notify", side_effect=OSError("offline")):
                 with self.assertRaises(OSError):
@@ -232,9 +249,9 @@ class BehaviourTests(unittest.TestCase):
     def test_notification_outage_does_not_stop_product_discovery(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(w, "ROOT", Path(directory)):
             path = Path(directory) / "state.json"
-            original = w.plan_events({"initialized": True}, {"123": product()})
+            original = w.plan_events({"initialized": True}, {"123": product(stock=True)})
             w.save_json(path, original)
-            with patch.object(w, "scan", return_value=({"123": product(), "456": product("456")}, 1)), \
+            with patch.object(w, "scan", return_value=({"123": product(stock=True), "456": product("456", stock=True)}, 1)), \
                  patch.object(w, "detail", return_value=product()), patch.object(w.time, "sleep"), \
                  patch.object(w, "notify", side_effect=OSError("offline")):
                 with self.assertRaises(w.MonitorError):

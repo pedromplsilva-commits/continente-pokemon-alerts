@@ -139,7 +139,7 @@ class IntegrationTests(unittest.TestCase):
         sent, states = self.run_checks([{"cx:1": cxp(1)}, {"cx:1": cxp(1), "cx:2": cxp(2)},
                                         {"cx:2": cxp(2)}, {"cx:1": cxp(1), "cx:2": cxp(2)}], runs=4)
         titles = [t for t, _ in sent]
-        self.assertEqual(titles, ["Centroxogo: new Pokemon TCG product", "Centroxogo: Pokemon TCG back in stock!"])
+        self.assertEqual(titles, ["Centroxogo: new Pokemon TCG product in stock", "Centroxogo: Pokemon TCG back in stock!"])
         self.assertIs(states[2]["products"]["cx:1"]["in_stock"], False)
         self.assertIn("cx", states[0]["shop_baselines"])
         self.assertNotIn("delivery address", sent[0][1])
