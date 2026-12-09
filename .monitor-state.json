@@ -479,28 +479,14 @@
       "last_seen": "2026-12-09T16:01:27Z"
     }
   },
-  "pending": [
-    {
-      "event_id": "575a6787395f53f1861740e7",
-      "kind": "restock",
-      "product": {
-        "id": "cx:29826",
-        "shop": "cx",
-        "name": "Pokémon TCG 30th Tech Sticker 3 Saquetas (EN)",
-        "price": 29.99,
-        "url": "https://www.centroxogo.pt/brinquedos-personagem/pokemon/pokemon-tcg-30th-celebration-tech-sticker-003pc10449101.html",
-        "in_stock": true
-      },
-      "detected_at": "2026-12-09T16:01:27Z"
-    }
-  ],
+  "pending": [],
   "initialized": true,
   "last_success": "2026-12-09T16:01:27Z",
   "last_count": 30,
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-09",
-  "deliveries_today": 6,
+  "deliveries_today": 7,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-09T13:57:02Z",
   "shop_last_scan": {
