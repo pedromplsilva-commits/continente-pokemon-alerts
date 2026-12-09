@@ -1,0 +1,38 @@
+name: Debug Wook and Auchan
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect sites
+        shell: python
+        run: |
+          import re, urllib.request, urllib.error, time, html as h
+          H = {"User-Agent": "ContinentePokemonWatcher/1.0 (personal stock notifications)", "Accept-Language": "pt-PT,pt;q=0.9", "Accept": "text/html,application/xhtml+xml"}
+          def get(url):
+              try:
+                  r = urllib.request.urlopen(urllib.request.Request(url, headers=H), timeout=35); return r.status, r.url, r.read().decode("utf-8", "replace")
+              except urllib.error.HTTPError as e: return e.code, url, e.read().decode("utf-8", "replace")
+              except Exception as e: return "ERR", url, repr(e)
+          sq = lambda s: re.sub(r"\s+", " ", s)
+          sites = {
+            "auchan": ("https://www.auchan.pt", ["/pt/pesquisa?q=pokemon+cartas", "/pt/pesquisa?q=pokemon+tcg"]),
+            "wook": ("https://www.wook.pt", ["/pesquisa?keyword=pokemon+tcg", "/pesquisa/pokemon+tcg", "/pesquisa?q=pokemon+tcg"]),
+          }
+          for name, (base, paths) in sites.items():
+              s, u, robots = get(base + "/robots.txt")
+              print(f"\n######## {name} ROBOTS {s}"); print("\n".join(l for l in robots.splitlines() if l.strip() and not l.startswith("#"))[:2000])
+              for path in paths:
+                  time.sleep(3)
+                  s, u, page = get(base + path)
+                  print(f"\n## {name} {path} -> {s} {u} len={len(page)} sfcc={'demandware' in page} akamai={'akamai' in page.lower()} captcha={'captcha' in page.lower()}")
+                  if s != 200 or len(page) < 3000: print(sq(page[:400])); continue
+                  for pat in [r'data-[a-z-]*(impression|gtm|product|pid|item|tile)[a-z-]*=[\'"][^\'"]{0,250}', r'class="[^"]*(product-tile|product-item|product-card|product-miniature)[^"]*"', r'[^<>]{0,60}(Esgotad|Indispon[ií]vel|Adicionar|Sem stock|Em stock|Disponível|Avise-me|Comprar|Pré-venda|Pré-reserva)[^<>]{0,60}', r'[^<>]{0,50}(resultados|produtos|artigos)[^<>]{0,50}', r'[?&](start|sz|page|p|pg)=\d+[^"]{0,60}', r'href="([^"]*pokemon[^"]*)"']:
+                      hits = list(dict.fromkeys(m.group(0) for m in re.finditer(pat, page, re.I)))
+                      print("==", pat[:55], len(hits))
+                      for x in hits[:10]: print("   ", sq(h.unescape(x))[:260])
+                  k = next((page.find(x) for x in ["product-tile", "product-card", "product-item", "data-pid"] if page.find(x) >= 0), page.lower().find("booster"))
+                  print("== sample:"); print(sq(page[max(0,k-300):k+3500]))
+                  break
