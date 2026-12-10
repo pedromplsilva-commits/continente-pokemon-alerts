@@ -731,28 +731,14 @@
       "last_seen": "2026-12-10T01:51:01Z"
     }
   },
-  "pending": [
-    {
-      "event_id": "f8976e978308c0fbb904e9a1",
-      "kind": "restock",
-      "product": {
-        "id": "cx:30493",
-        "shop": "cx",
-        "name": "Pokémon Mega Evolution Delta Reign 1 saqueta (EN)",
-        "price": 6.99,
-        "url": "https://www.centroxogo.pt/brinquedos-personagem/pokemon/pokemon-mega-evolution-delta-reign-booster-en-003pc10446101.html",
-        "in_stock": true
-      },
-      "detected_at": "2026-12-10T01:51:01Z"
-    }
-  ],
+  "pending": [],
   "initialized": true,
   "last_success": "2026-12-10T01:51:01Z",
   "last_count": 30,
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-10",
-  "deliveries_today": 0,
+  "deliveries_today": 1,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-10T00:30:52Z",
   "shop_last_scan": {
