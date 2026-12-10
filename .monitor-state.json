@@ -731,27 +731,14 @@
       "last_seen": "2026-12-10T17:41:00Z"
     }
   },
-  "pending": [
-    {
-      "event_id": "db17f7540b0cfc3615ee2bdf",
-      "kind": "restock",
-      "product": {
-        "id": "9002162",
-        "name": "Pokémon - Cartas TCG: Pack 2 Blister 30 Anos",
-        "price": 15.99,
-        "in_stock": true,
-        "url": "https://www.continente.pt/produto/pokemon---cartas-tcg-pack-2-blister-30-anos-9002162.html"
-      },
-      "detected_at": "2026-12-10T17:41:00Z"
-    }
-  ],
+  "pending": [],
   "initialized": true,
   "last_success": "2026-12-10T17:41:00Z",
   "last_count": 30,
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-10",
-  "deliveries_today": 2,
+  "deliveries_today": 3,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-10T16:50:41Z",
   "shop_last_scan": {
