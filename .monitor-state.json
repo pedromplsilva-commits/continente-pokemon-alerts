@@ -751,28 +751,14 @@
       "last_seen": "2026-12-11T14:29:27Z"
     }
   },
-  "pending": [
-    {
-      "event_id": "665e200e474e72939c0904e8",
-      "kind": "new",
-      "product": {
-        "id": "cx:29828",
-        "shop": "cx",
-        "name": "Pokémon TCG 30th Booster Bundle 6 Saquetas (EN)",
-        "price": 49.99,
-        "url": "https://www.centroxogo.pt/brinquedos-personagem/pokemon/pokemon-tcg-30th-celebration-booster-bundle-003pc10451101.html",
-        "in_stock": true
-      },
-      "detected_at": "2026-12-11T14:29:27Z"
-    }
-  ],
+  "pending": [],
   "initialized": true,
   "last_success": "2026-12-11T14:29:27Z",
   "last_count": 30,
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-11",
-  "deliveries_today": 4,
+  "deliveries_today": 5,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-11T14:15:43Z",
   "shop_last_scan": {
