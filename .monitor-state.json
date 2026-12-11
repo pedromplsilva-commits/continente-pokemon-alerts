@@ -751,27 +751,14 @@
       "last_seen": "2026-12-11T18:41:08Z"
     }
   },
-  "pending": [
-    {
-      "event_id": "2850907555a476e139289175",
-      "kind": "restock",
-      "product": {
-        "id": "9002152",
-        "name": "Pokémon - Cartas TCG: Ex Box 30 Anos (vários modelos)",
-        "price": 34.99,
-        "in_stock": true,
-        "url": "https://www.continente.pt/produto/pokemon---cartas-tcg-ex-box-30-anos-varios-modelos-9002152.html"
-      },
-      "detected_at": "2026-12-11T18:41:08Z"
-    }
-  ],
+  "pending": [],
   "initialized": true,
   "last_success": "2026-12-11T18:41:08Z",
   "last_count": 30,
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-11",
-  "deliveries_today": 13,
+  "deliveries_today": 14,
   "cloud_consecutive_errors": 2,
   "cloud_last_error_at": "2026-12-11T18:35:31Z",
   "shop_last_scan": {
