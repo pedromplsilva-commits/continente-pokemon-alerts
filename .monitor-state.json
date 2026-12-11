@@ -751,27 +751,14 @@
       "last_seen": "2026-12-11T16:41:10Z"
     }
   },
-  "pending": [
-    {
-      "event_id": "3f5b6c07f8f06a5bad34f249",
-      "kind": "restock",
-      "product": {
-        "id": "8883703",
-        "name": "Pokémon - Cartas TCG Night Wanderer - Versão Japonesa",
-        "price": 4.99,
-        "in_stock": true,
-        "url": "https://www.continente.pt/produto/pokemon---cartas-tcg-night-wanderer---versao-japonesa-8883703.html"
-      },
-      "detected_at": "2026-12-11T16:41:10Z"
-    }
-  ],
+  "pending": [],
   "initialized": true,
   "last_success": "2026-12-11T16:41:10Z",
   "last_count": 30,
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-11",
-  "deliveries_today": 8,
+  "deliveries_today": 9,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-11T16:01:01Z",
   "shop_last_scan": {
