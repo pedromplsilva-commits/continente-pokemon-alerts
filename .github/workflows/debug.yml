@@ -23,15 +23,15 @@ jobs:
               if b[:2] == b"\x1f\x8b": b = gzip.decompress(b)
               return r.status, b
           sq = lambda s: re.sub(r"\s+", " ", s)
-          s, idx = get("https://www.toysrus.pt/sitemap.xml"); idx = idx.decode("utf-8", "replace")
-          maps = re.findall(r"<loc>([^<]+)</loc>", idx); print("sitemap", s, len(maps), maps[:12])
           cats = []
-          for m in [m for m in maps if re.search(r"categ|Category", m)][:4]:
-              time.sleep(2); s, x = get(h.unescape(m)); x = x.decode("utf-8", "replace")
-              locs = re.findall(r"<loc>([^<]+)</loc>", x); print(" ", m, s, len(locs))
-              cats += [l for l in locs if re.search(r"pok|carta|colecion|tcg", l, re.I)]
-          print("candidate categories:"); [print("   ", c) for c in cats[:25]]
-          pick = next((c for c in cats if re.search(r"pok", c, re.I)), cats[0] if cats else None)
+          for start in ["https://www.toysrus.pt/", "https://www.toysrus.pt/Brinquedos/c/juguetes"]:
+              s, x = get(start); x = x.decode("utf-8", "replace"); time.sleep(2)
+              links = set(re.findall(r'href="((?:https://www\.toysrus\.pt)?/[^"#]*)"', x))
+              hits = sorted(l for l in links if re.search(r"pok|carta|colecion|tcg|trading", l, re.I))
+              print("FROM", start, s, len(links), "hits:"); [print("   ", l) for l in hits[:30]]
+              cats += hits
+          cats = [c if c.startswith("http") else "https://www.toysrus.pt" + c for c in dict.fromkeys(cats) if "/search" not in c]
+          pick = next((c for c in cats if re.search(r"/c/", c) and re.search(r"carta|colecion|tcg|trading", c, re.I)), None) or next((c for c in cats if re.search(r"pok", c, re.I)), None)
           if not pick: raise SystemExit
           time.sleep(2); s, page = get(h.unescape(pick)); page = page.decode("utf-8", "replace")
           print("\nCATEGORY", pick, s, len(page))
