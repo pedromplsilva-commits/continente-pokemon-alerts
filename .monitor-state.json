@@ -753,18 +753,6 @@
   },
   "pending": [
     {
-      "event_id": "30e6f5c4483a7cb55bc3ac5b",
-      "kind": "restock",
-      "product": {
-        "id": "8936481",
-        "name": "Pokémon - Cartas TCG Pitch Black Booster",
-        "price": 5.99,
-        "in_stock": true,
-        "url": "https://www.continente.pt/produto/pokemon---cartas-tcg-pitch-black-booster-8936481.html"
-      },
-      "detected_at": "2026-12-11T16:41:10Z"
-    },
-    {
       "event_id": "3f5b6c07f8f06a5bad34f249",
       "kind": "restock",
       "product": {
@@ -783,7 +771,7 @@
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-11",
-  "deliveries_today": 7,
+  "deliveries_today": 8,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-11T16:01:01Z",
   "shop_last_scan": {
