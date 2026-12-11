@@ -1,0 +1,27 @@
+name: Debug relay settings
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Which settings exist
+        shell: python
+        env:
+          S_URL: ${{ secrets.TOYSRUS_RELAY_URL }}
+          S_TOKEN: ${{ secrets.RELAY_TOKEN }}
+          V_URL: ${{ vars.TOYSRUS_RELAY_URL }}
+          V_TOKEN: ${{ vars.RELAY_TOKEN }}
+        run: |
+          import os, urllib.request, urllib.error
+          for k in ["S_URL", "S_TOKEN", "V_URL", "V_TOKEN"]:
+              v = os.environ.get(k, "")
+              print(k, "set" if v else "EMPTY", f"(len {len(v)})" if v else "", ("starts https" if v.startswith("https://") else "") if "URL" in k else "")
+          for base in ["https://continente-pokemon-alerts-relay.vercel.app", "https://continente-pokemon-alerts.vercel.app"]:
+              try:
+                  r = urllib.request.urlopen(base + "/api/fetch?url=https://www.toysrus.pt/robots.txt", timeout=30); print(base, r.status)
+              except urllib.error.HTTPError as e:
+                  print(base, "HTTP", e.code, e.read()[:80])
+              except Exception as e:
+                  print(base, "ERR", type(e).__name__)
