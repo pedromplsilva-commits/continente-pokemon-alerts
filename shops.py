@@ -13,10 +13,14 @@ from __future__ import annotations
 
 import html
 import json
+import math
+import os
 import re
 import time
 import unicodedata
+import urllib.error
 import urllib.parse
+import urllib.request
 
 CX_CATEGORY = "https://www.centroxogo.pt/brinquedos-personagem/pokemon.html"
 ECI_SEARCH = "https://www.elcorteingles.pt/search-nwx/{page}?s={query}"
@@ -29,11 +33,13 @@ ECI_SELLER = "El Corte Inglés"
 WOOK_SEARCH = "https://www.wook.pt/pesquisa?keyword=pokemon+tcg"
 AUCHAN_CATEGORY = ("https://www.auchan.pt/pt/papelaria-livraria-e-experiencias/"
                    "revistas-jornais-e-cromos/cartas-e-cromos-colecionaveis/?sz=96")
-NAMES = {"cx": "Centroxogo", "eci": "El Corte Inglés", "wook": "Wook", "auchan": "Auchan"}
+TOYSRUS_CATEGORY = "https://www.toysrus.pt/Pokemon/c/Pokemon"
+TOYSRUS_PAGE_SIZE = 40
+NAMES = {"cx": "Centroxogo", "eci": "El Corte Inglés", "wook": "Wook", "auchan": "Auchan", "toysrus": "Toys\"R\"Us"}
 # Shops whose complete scan drops sold-out items: an in-stock product that
 # disappears is recorded as out of stock. Wook's search is a single page of
 # results, so a product falling off it says nothing about its stock.
-MISSING_IS_SOLD_OUT = {"cx", "eci"}
+MISSING_IS_SOLD_OUT = {"cx", "eci", "toysrus"}
 
 CARD_WORDS = {"tcg", "cartas", "carta", "saqueta", "saquetas", "booster", "boosters",
               "blister", "deck", "tin", "tins", "etb"}
@@ -246,10 +252,78 @@ def scan_auchan(fetch, delay=1.5):
     return {k: p for k, p in products.items() if card_product(p["name"])}, 1
 
 
+# ---------------------------------------------------------------- Toys"R"Us
+
+def relay_fetch(url, timeout=45):
+    """Fetch a Toys"R"Us page through the European fetcher (relay/ on Vercel).
+
+    Toys"R"Us Portugal answers HTTP 451 to GitHub's US runners; the fetcher
+    runs in Paris and only fetches www.toysrus.pt pages for holders of the token."""
+    base, token = os.environ.get("TOYSRUS_RELAY_URL", "").rstrip("/"), os.environ.get("RELAY_TOKEN", "")
+    if not base.startswith("https://") or not token:
+        raise ShopError("Toys\"R\"Us fetcher not configured (TOYSRUS_RELAY_URL / RELAY_TOKEN)")
+    request = urllib.request.Request(base + "/api/fetch?url=" + urllib.parse.quote(url, safe=""),
+                                     headers={"Authorization": "Bearer " + token})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        raise ShopError(f"Toys\"R\"Us fetch returned HTTP {exc.code}") from exc
+
+
+def parse_toysrus(page):
+    """Return (products, total_count) from one Pokemon category page.
+    Its robots.txt disallows /search*, so the Pokemon category is used."""
+    total = re.search(r"([\d.]+)\s+produtos", page)
+    if not total:
+        raise ShopError("Toys\"R\"Us category layout changed")
+    products = {}
+    for tile in page.split('class="product-item ')[1:]:
+        state = tile[:tile.find('"')].split()
+        code = re.search(r'data-product-code="([A-Z0-9]+)"', tile)
+        href = re.search(r'href="(/[^"]+/p/([A-Z0-9]+))"', tile)
+        name = re.search(r'(?:title|aria-label|alt)="([^"]{8,})"', tile)
+        if not code or not href or not name:
+            raise ShopError("Toys\"R\"Us product layout changed")
+        prices = [float(x.replace(".", "").replace(",", ".")) for x in re.findall(r"(\d{1,4},\d{2})\s*€", tile)]
+        if "birch-product-inStock" in state:
+            in_stock = True
+        elif any(c.startswith("birch-product-") for c in state):
+            in_stock = False
+        else:
+            in_stock = None
+        key = "toysrus:" + code.group(1)
+        products[key] = {"id": key, "shop": "toysrus", "name": html.unescape(name.group(1)).strip(" \u3164"),
+                         "price": min(prices) if prices else None,
+                         "url": "https://www.toysrus.pt" + html.unescape(href.group(1)), "in_stock": in_stock}
+    return products, int(total.group(1).replace(".", ""))
+
+
+def scan_toysrus(fetch=None, delay=1.5, max_pages=10, relay=relay_fetch):
+    products, page_no, pages = {}, 0, 1
+    while page_no < pages:
+        if page_no >= max_pages:
+            raise ShopError("Toys\"R\"Us page limit reached")
+        if page_no:
+            time.sleep(max(delay, 3))
+        url = TOYSRUS_CATEGORY + (f"?q=%3Arelevance&page={page_no}" if page_no else "")
+        found, total = parse_toysrus(relay(url))
+        if not found:
+            raise ShopError("Toys\"R\"Us category page had no products")
+        products.update(found)
+        pages = math.ceil(total / TOYSRUS_PAGE_SIZE)
+        page_no += 1
+    if len(products) < total * 0.9:
+        raise ShopError(f"Toys\"R\"Us returned {len(products)} of {total} products")
+    return {k: p for k, p in products.items() if card_product(p["name"])}, page_no
+
+
 SCANNERS = {
     # key: (scanner, minimum seconds between scans)
     "cx": (scan_centroxogo, 0),
     "eci": (scan_eci, 9 * 60),
     "wook": (scan_wook, 0),
     "auchan": (scan_auchan, 0),
+    # 5 pages through the fetcher, so at most every 10 minutes.
+    "toysrus": (scan_toysrus, 9 * 60),
 }

@@ -1,4 +1,4 @@
-name: Debug Toys R Us category
+name: Debug Toys R Us scanner
 on: workflow_dispatch
 permissions:
   contents: read
@@ -6,44 +6,20 @@ jobs:
   debug:
     runs-on: ubuntu-latest
     steps:
-      - name: Find category
-        shell: python
+      - uses: actions/checkout@v4
+      - name: Run the Toys R Us scanner
         env:
-          RELAY_URL: ${{ secrets.TOYSRUS_RELAY_URL }}
+          TOYSRUS_RELAY_URL: ${{ secrets.TOYSRUS_RELAY_URL }}
           RELAY_TOKEN: ${{ secrets.RELAY_TOKEN }}
         run: |
-          import os, re, gzip, time, urllib.request, urllib.error, urllib.parse, html as h
-          base = os.environ["RELAY_URL"].rstrip("/")
-          def get(url):
-              req = urllib.request.Request(base + "/api/fetch?url=" + urllib.parse.quote(url, safe=""), headers={"Authorization": "Bearer " + os.environ["RELAY_TOKEN"]})
-              try:
-                  r = urllib.request.urlopen(req, timeout=40); b = r.read()
-              except urllib.error.HTTPError as e:
-                  return e.code, b""
-              if b[:2] == b"\x1f\x8b": b = gzip.decompress(b)
-              return r.status, b
-          sq = lambda s: re.sub(r"\s+", " ", s)
-          cats = []
-          for start in []:
-              s, x = get(start); x = x.decode("utf-8", "replace"); time.sleep(2)
-              links = set(re.findall(r'href="((?:https://www\.toysrus\.pt)?/[^"#]*)"', x))
-              hits = sorted(l for l in links if re.search(r"pok|carta|colecion|tcg|trading", l, re.I))
-              print("FROM", start, s, len(links), "hits:"); [print("   ", l) for l in hits[:30]]
-              cats += hits
-          cats = [c if c.startswith("http") else "https://www.toysrus.pt" + c for c in dict.fromkeys(cats) if "/search" not in c]
-          pick = "https://www.toysrus.pt/Pokemon/c/Pokemon"
-          time.sleep(2); s, page = get(h.unescape(pick)); page = page.decode("utf-8", "replace")
-          print("\nCATEGORY", pick, s, len(page))
-          print("count:", [sq(x) for x in re.findall(r"[^<>]{0,40}\b\d+\s+(?:produtos|resultados|artigos)[^<>]{0,30}", page)][:3])
-          print("pagination:", list(dict.fromkeys(re.findall(r'href="([^"]*[?&](?:page|currentPage|pageSize)=[^"]*)"', page)))[:5])
-          items = page.split('class="product-item ')[1:]
-          print("page2 links:", list(dict.fromkeys(re.findall(r'href="([^"]*Pokemon[^"]*page=[^"]*)"', page)))[:4])
-          print("unavailable words:", {w: page.count(w) for w in ["Esgotado", "Sem stock", "outOfStock", "OutOfStock", "lowStock", "Indisponível", "Avise-me", "Adicionar ao carrinho", "add-to-cart"]})
-          print("items", len(items))
-          for it in items:
-              cls = it[:it.find('"')]
-              code = re.search(r'data-product-code="([^"]+)"', it); name = re.search(r'(?:title|aria-label|alt)="([^"]{8,})"', it)
-              href = re.search(r'href="(/[^"]+/p/[^"]+)"', it); price = re.findall(r'(\d+,\d{2})\s*€', it)
-              print(f"  {cls} | {code.group(1) if code else '?'} | {h.unescape(name.group(1)) if name else '?'} | {price[:2]} | {href.group(1) if href else '?'}")
-          if items: print("ITEM SNIP:", sq(items[0])[:2500])
-          print("stock classes:", sorted(set(re.findall(r'birch-product-[A-Za-z]+', page))))
+          python - <<'PY'
+          import shops
+          raw_states = set()
+          orig = shops.parse_toysrus
+          def spy(page):
+              found, total = orig(page); raw_states.update(str(p["in_stock"]) for p in found.values()); return found, total
+          shops.parse_toysrus = spy
+          products, pages = shops.scan_toysrus()
+          print(f"toysrus: {pages} pages, {len(products)} card products, {sum(p['in_stock'] is True for p in products.values())} in stock, states seen {raw_states}")
+          for p in products.values(): print("  ", p["id"], "|", p["name"], "|", p["price"], "|", p["in_stock"])
+          PY

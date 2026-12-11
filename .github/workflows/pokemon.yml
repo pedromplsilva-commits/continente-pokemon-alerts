@@ -38,5 +38,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TOYSRUS_RELAY_URL: ${{ secrets.TOYSRUS_RELAY_URL }}
+          RELAY_TOKEN: ${{ secrets.RELAY_TOKEN }}
           SEND_TEST_ALERT: ${{ inputs.send_test }}
         run: python cloud_run.py
