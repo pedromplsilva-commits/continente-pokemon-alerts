@@ -146,6 +146,43 @@ class AuchanTests(unittest.TestCase):
             s.scan_auchan(lambda url: page)
 
 
+def toys_tile(code, name, price, state="inStock"):
+    return (f'<div class="product-item birch-product-{state}" data-product-code="{code}">'
+            f'<a href="/{name.replace(" ", "-")}/p/{code}" title="{name}">x</a><span>{price} €</span></div>')
+
+
+def toys_page(tiles, total):
+    return f"<div>{total} produtos</div>" + "".join(tiles)
+
+
+class ToysRUsTests(unittest.TestCase):
+    def test_reads_every_page_through_the_fetcher(self):
+        page0 = toys_page([toys_tile(f"K{i}", f"LEGO Pokémon set {i}", "59,99") for i in range(39)]
+                          + [toys_tile("K100", "Pokémon - Chaos Rising - Saqueta de cartas (Inglês)", "5,99")], 41)
+        page1 = toys_page([toys_tile("K101", "Pokémon - Chaos Rising - Elite Trainer Box (Inglês)", "72,99", "outOfStock")], 41)
+        pages = {s.TOYSRUS_CATEGORY: page0, s.TOYSRUS_CATEGORY + "?q=%3Arelevance&page=1": page1}
+        with patch.object(s.time, "sleep"):
+            products, count = s.scan_toysrus(relay=pages.__getitem__)
+        self.assertEqual(count, 2)
+        self.assertEqual(set(products), {"toysrus:K100", "toysrus:K101"})
+        self.assertIs(products["toysrus:K100"]["in_stock"], True)
+        self.assertIs(products["toysrus:K101"]["in_stock"], False)
+        self.assertEqual(products["toysrus:K100"]["price"], 5.99)
+        self.assertTrue(products["toysrus:K100"]["url"].startswith("https://www.toysrus.pt/"))
+
+    def test_incomplete_or_changed_pages_raise(self):
+        with self.assertRaises(s.ShopError):
+            s.scan_toysrus(relay=lambda url: "<html>blocked</html>")
+        short = toys_page([toys_tile("K1", "Pokémon booster", "5,99")], 30)
+        with self.assertRaises(s.ShopError):
+            s.scan_toysrus(relay=lambda url: short)
+
+    def test_fetcher_must_be_configured(self):
+        with patch.dict(s.os.environ, {"TOYSRUS_RELAY_URL": "", "RELAY_TOKEN": ""}):
+            with self.assertRaises(s.ShopError):
+                s.relay_fetch(s.TOYSRUS_CATEGORY)
+
+
 def fake_scanner(results):
     calls = iter(results)
     def scanner(fetch, delay=0):

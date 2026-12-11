@@ -45,7 +45,7 @@ python -m unittest discover -s tests -v
 
 See [README.txt](README.txt) for setup, state persistence and operating details.
 
-## Other shops (Centroxogo, El Corte Inglés, Wook, Auchan)
+## Other shops (Centroxogo, El Corte Inglés, Wook, Auchan, Toys"R"Us)
 
 Each run also checks these shops and sends their alerts to the same ntfy topic:
 
@@ -53,6 +53,7 @@ Each run also checks these shops and sends their alerts to the same ntfy topic:
 - **El Corte Inglés:** three focused searches ("cartas pokemon", "trading card game pokemon", "pokemon tcg") on `/search-nwx/`, 5 seconds apart, at most every 10 minutes. A full 14-page "pokemon" scan got the watcher temporarily blocked. Only items sold by El Corte Inglés itself count. Sold-out items drop out of the results, so an in-stock item that disappears from a full scan is recorded as out of stock, and its return is a restock. Pre-orders count as available.
 - **Wook:** search results for "pokemon tcg" (`/pesquisa?keyword=`), every run. Items say "DISPONÍVEL" or "ESGOTADO OU NÃO DISPONÍVEL"; books are skipped. The search is one page, so an item dropping off it is not treated as sold out.
 - **Auchan:** the collectible cards category (`/cartas-e-cromos-colecionaveis/`), every run. Its robots.txt disallows search pages, so search is not used.
+- **Toys"R"Us:** the Pokémon category (`/Pokemon/c/Pokemon`, about 5 pages), at most every 10 minutes. Its robots.txt disallows search pages. Toys"R"Us Portugal refuses visitors outside its region (HTTP 451) and GitHub's runners are in the US, so pages are fetched through the small European fetcher in `relay/` (a Vercel function pinned to Paris, which only fetches www.toysrus.pt pages for holders of `RELAY_TOKEN`). It needs the `TOYSRUS_RELAY_URL` and `RELAY_TOKEN` repository secrets.
 - **Matching:** "Pokémon" plus a card word (TCG, cartas, saqueta, booster, blister, deck, tin, Elite Trainer, Trading Card). Continente keeps its own rule.
 - **First scan** of a shop is a silent baseline, so existing items do not alert.
 - **Failures:** a failing shop never stops the run or Continente's alerts. It backs off (twice the wait after each failure, up to 6 hours) and resumes normally once the shop answers again. After 6 failures in a row you get one "needs attention" notice.
