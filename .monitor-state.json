@@ -751,27 +751,14 @@
       "last_seen": "2026-12-11T16:35:57Z"
     }
   },
-  "pending": [
-    {
-      "event_id": "4e956a9c630005f1ff02ab79",
-      "kind": "restock",
-      "product": {
-        "id": "8883702",
-        "name": "Pokémon - Cartas TCG Stellar Miracle - Versão Japonesa",
-        "price": 4.99,
-        "in_stock": true,
-        "url": "https://www.continente.pt/produto/pokemon---cartas-tcg-stellar-miracle---versao-japonesa-8883702.html"
-      },
-      "detected_at": "2026-12-11T16:35:57Z"
-    }
-  ],
+  "pending": [],
   "initialized": true,
   "last_success": "2026-12-11T16:35:57Z",
   "last_count": 30,
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-11",
-  "deliveries_today": 6,
+  "deliveries_today": 7,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-11T16:01:01Z",
   "shop_last_scan": {
