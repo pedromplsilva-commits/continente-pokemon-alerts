@@ -24,22 +24,23 @@ jobs:
               return r.status, b
           sq = lambda s: re.sub(r"\s+", " ", s)
           cats = []
-          for start in ["https://www.toysrus.pt/", "https://www.toysrus.pt/Brinquedos/c/juguetes"]:
+          for start in []:
               s, x = get(start); x = x.decode("utf-8", "replace"); time.sleep(2)
               links = set(re.findall(r'href="((?:https://www\.toysrus\.pt)?/[^"#]*)"', x))
               hits = sorted(l for l in links if re.search(r"pok|carta|colecion|tcg|trading", l, re.I))
               print("FROM", start, s, len(links), "hits:"); [print("   ", l) for l in hits[:30]]
               cats += hits
           cats = [c if c.startswith("http") else "https://www.toysrus.pt" + c for c in dict.fromkeys(cats) if "/search" not in c]
-          pick = next((c for c in cats if re.search(r"/c/", c) and re.search(r"carta|colecion|tcg|trading", c, re.I)), None) or next((c for c in cats if re.search(r"pok", c, re.I)), None)
-          if not pick: raise SystemExit
+          pick = "https://www.toysrus.pt/Pokemon/c/Pokemon"
           time.sleep(2); s, page = get(h.unescape(pick)); page = page.decode("utf-8", "replace")
           print("\nCATEGORY", pick, s, len(page))
           print("count:", [sq(x) for x in re.findall(r"[^<>]{0,40}\b\d+\s+(?:produtos|resultados|artigos)[^<>]{0,30}", page)][:3])
           print("pagination:", list(dict.fromkeys(re.findall(r'href="([^"]*[?&](?:page|currentPage|pageSize)=[^"]*)"', page)))[:5])
           items = page.split('class="product-item ')[1:]
+          print("page2 links:", list(dict.fromkeys(re.findall(r'href="([^"]*Pokemon[^"]*page=[^"]*)"', page)))[:4])
+          print("unavailable words:", {w: page.count(w) for w in ["Esgotado", "Sem stock", "outOfStock", "OutOfStock", "lowStock", "Indisponível", "Avise-me", "Adicionar ao carrinho", "add-to-cart"]})
           print("items", len(items))
-          for it in items[:40]:
+          for it in items:
               cls = it[:it.find('"')]
               code = re.search(r'data-product-code="([^"]+)"', it); name = re.search(r'(?:title|aria-label|alt)="([^"]{8,})"', it)
               href = re.search(r'href="(/[^"]+/p/[^"]+)"', it); price = re.findall(r'(\d+,\d{2})\s*€', it)
