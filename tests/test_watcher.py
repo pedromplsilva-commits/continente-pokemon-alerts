@@ -25,14 +25,17 @@ def tile(pid="123", out=False, button=True):
 
 
 _no_extra_shops = patch.object(w.shops, "SCANNERS", {})
+_no_queue = patch.object(w.shops, "check_pc_queue", return_value=(False, "No queue is live right now."))
 
 
 def setUpModule():
     _no_extra_shops.start()
+    _no_queue.start()
 
 
 def tearDownModule():
     _no_extra_shops.stop()
+    _no_queue.stop()
 
 class BehaviourTests(unittest.TestCase):
     def test_baseline_is_quiet(self):

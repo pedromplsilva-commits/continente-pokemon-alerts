@@ -420,6 +420,7 @@ def check_once(config):
     extra, quiet = scan_other_shops(config, old)
     products.update(extra)
     state = plan_events(old, products, quiet)
+    watch_pc_queue(config, state)
     for key in quiet:
         state.setdefault("shop_baselines", []).append(key)
     state["last_pages"] = pages
@@ -485,6 +486,37 @@ def scan_other_shops(config, old):
                  sum(p.get("in_stock") is True for p in products.values()), " (baseline, no alerts)" if key in quiet else "")
         found.update(products)
     return found, quiet
+
+
+def watch_pc_queue(config, state):
+    """Alert once when a Pokemon Center UK queue opens, per Galar Alerts.
+
+    The watcher never contacts Pokemon Center (it blocks bots); it reads Galar
+    Alerts' public status line. A failure here never stops the run."""
+    if not config.get("pc_queue", True):
+        return
+    queue = state.setdefault("pc_queue", {})
+    try:
+        live, line = shops.check_pc_queue(request)
+    except Exception as exc:
+        queue["errors"] = queue.get("errors", 0) + 1
+        LOG.warning("Pokemon Center queue check failed (%s in a row): %s", queue["errors"], error_summary(exc))
+        return
+    queue["errors"] = 0
+    if live and not queue.get("live"):
+        try:
+            notify(config, "Pokemon Center UK queue is LIVE!",
+                   f"{line}\nJoin now: {shops.POKEMON_CENTER_UK}\nOnce you're in the queue, don't refresh.",
+                   url=shops.POKEMON_CENTER_UK, priority=5)
+        except Exception as exc:
+            # Not marked live, so the next run tries the alert again.
+            LOG.warning("Could not send the queue alert: %s", error_summary(exc))
+            return
+        queue["since"] = now()
+        LOG.info("Pokemon Center UK queue is live; alert sent")
+    elif not live and queue.get("live"):
+        LOG.info("Pokemon Center UK queue has closed")
+    queue["live"], queue["line"], queue["checked"] = live, line, now()
 
 
 def continente_refused(exc):

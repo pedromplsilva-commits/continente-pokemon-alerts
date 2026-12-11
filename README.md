@@ -66,3 +66,11 @@ Alerts are only sent for products you can buy right now:
 - **New listing in stock:** "new Pokemon TCG product in stock".
 - **New listing out of stock:** recorded silently. The first time it becomes available you get "now in stock".
 - **Restock:** a product that was in stock before, sold out and came back: "back in stock".
+
+## Pokémon Center UK queue alert
+
+Each run also reads the public "Live right now" line on [Galar Alerts](https://galaralerts.com/pokemon-drops-today-uk), a free fan-run alert service whose robots.txt allows all crawlers. When it changes from "No queue is live right now", you get one urgent ntfy alert, "Pokemon Center UK queue is LIVE!", that opens https://www.pokemoncenter.com/en-gb. You get one alert per queue; a failed alert is retried on the next run.
+
+- The watcher never contacts Pokémon Center, which blocks bots.
+- Galar Alerts refreshes its page every few minutes, so expect the alert within about 5 to 10 minutes of a queue opening.
+- Turn it off with `"pc_queue": false` in the config.

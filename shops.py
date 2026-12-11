@@ -318,6 +318,29 @@ def scan_toysrus(fetch=None, delay=1.5, max_pages=10, relay=relay_fetch):
     return {k: p for k, p in products.items() if card_product(p["name"])}, page_no
 
 
+# ------------------------------------------- Pokemon Center UK queue (via Galar Alerts)
+
+GALAR_PAGE = "https://galaralerts.com/pokemon-drops-today-uk"
+POKEMON_CENTER_UK = "https://www.pokemoncenter.com/en-gb"
+
+
+def parse_pc_queue(page):
+    """Return (live, status_line) from Galar Alerts' public "Live right now" line.
+
+    Pokemon Center itself blocks bots, so the watcher never contacts it; Galar
+    Alerts is a free fan-run service whose robots.txt allows all crawlers."""
+    m = re.search(r"<h2>\s*Live right now\s*</h2>\s*<p[^>]*>(.*?)</p>", page, re.S | re.I)
+    if not m:
+        raise ShopError("Galar Alerts page layout changed")
+    line = html.unescape(re.sub(r"<[^>]+>", " ", m.group(1)))
+    line = re.sub(r"\s+", " ", line).strip()
+    return not line.lower().startswith("no queue is live"), line
+
+
+def check_pc_queue(fetch):
+    return parse_pc_queue(fetch(GALAR_PAGE))
+
+
 SCANNERS = {
     # key: (scanner, minimum seconds between scans)
     "cx": (scan_centroxogo, 0),

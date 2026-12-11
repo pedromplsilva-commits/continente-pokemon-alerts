@@ -37,6 +37,68 @@ def eci_page(items, page=1, total=1):
     return f"<script>dataLayer = {layer};</script>" + "".join(links) + "<script>var s = {\"products\":[" + ",".join(blobs) + "]};</script>"
 
 
+_no_queue = patch.object(s, "check_pc_queue", return_value=(False, "No queue is live right now."))
+
+
+def setUpModule():
+    _no_queue.start()
+
+
+def tearDownModule():
+    _no_queue.stop()
+
+
+GALAR = ('<section class="section"><div class="wrap"><h2>Live right now</h2>'
+         '<p class="muted" style="margin-top:.8rem">{}</p></div></section>')
+
+
+class PokemonCenterQueueTests(unittest.TestCase):
+    def test_parses_the_live_line(self):
+        live, line = s.parse_pc_queue(GALAR.format("No queue is live right now. When Pokémon Center UK opens one, "
+                                                   "this line changes within a minute."))
+        self.assertFalse(live)
+        live, line = s.parse_pc_queue(GALAR.format("Pokémon Center UK queue is <strong>live</strong> now (opened 19:02)."))
+        self.assertTrue(live)
+        self.assertEqual(line, "Pokémon Center UK queue is live now (opened 19:02).")
+        with self.assertRaises(s.ShopError):
+            s.parse_pc_queue("<html>changed</html>")
+
+    def test_alerts_once_per_queue_and_retries_a_failed_alert(self):
+        sent = []
+        def send(config, title, message, url=None, priority=3):
+            if fail[0]:
+                raise OSError("offline")
+            sent.append((title, url, priority))
+            return "ok"
+        fail = [False]
+        state = {}
+        statuses = [(False, "No queue"), (True, "Queue live"), (True, "Queue live"), (False, "No queue"), (True, "Queue live")]
+        with patch.object(w, "notify", side_effect=send):
+            for live, line in statuses:
+                with patch.object(w.shops, "check_pc_queue", return_value=(live, line)):
+                    w.watch_pc_queue({}, state)
+            self.assertEqual(len(sent), 2)
+            self.assertEqual(sent[0], ("Pokemon Center UK queue is LIVE!", s.POKEMON_CENTER_UK, 5))
+            fail[0] = True
+            state = {}
+            with patch.object(w.shops, "check_pc_queue", return_value=(True, "Queue live")):
+                w.watch_pc_queue({}, state)
+            self.assertFalse(state["pc_queue"].get("live"))
+            fail[0] = False
+            with patch.object(w.shops, "check_pc_queue", return_value=(True, "Queue live")):
+                w.watch_pc_queue({}, state)
+            self.assertEqual(len(sent), 3)
+            self.assertTrue(state["pc_queue"]["live"])
+
+    def test_galar_failure_is_only_a_warning(self):
+        state = {}
+        with patch.object(w.shops, "check_pc_queue", side_effect=s.ShopError("down")), patch.object(w, "notify") as send:
+            w.watch_pc_queue({}, state)
+            w.watch_pc_queue({"pc_queue": False}, state)
+        send.assert_not_called()
+        self.assertEqual(state["pc_queue"]["errors"], 1)
+
+
 class CardRuleTests(unittest.TestCase):
     def test_card_products_match_shop_naming(self):
         for name in ["Pokémon TCG Delta Reign Elite Trainex Box (EN)", "Pokémon Mega Evolution Delta Reign 1 saqueta (EN)",
