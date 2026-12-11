@@ -731,28 +731,14 @@
       "last_seen": "2026-12-11T08:15:59Z"
     }
   },
-  "pending": [
-    {
-      "event_id": "c0c8acdeccde3ddc66cf8b49",
-      "kind": "restock",
-      "product": {
-        "id": "cx:30487",
-        "shop": "cx",
-        "name": "Pokémon TCG Delta Reign Elite Trainex Box (EN)",
-        "price": 79.99,
-        "url": "https://www.centroxogo.pt/brinquedos-personagem/pokemon/pokemon-tcg-delta-reign-elite-trainex-box-en-003pc10438101.html",
-        "in_stock": true
-      },
-      "detected_at": "2026-12-11T08:15:59Z"
-    }
-  ],
+  "pending": [],
   "initialized": true,
   "last_success": "2026-12-11T08:15:59Z",
   "last_count": 30,
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-11",
-  "deliveries_today": 0,
+  "deliveries_today": 1,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-11T07:05:32Z",
   "shop_last_scan": {
