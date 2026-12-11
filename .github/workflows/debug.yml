@@ -1,0 +1,25 @@
+name: Debug Pokemon Center
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pokemon Center UK
+        shell: python
+        run: |
+          import re, time, urllib.request, urllib.error
+          H = {"User-Agent": "ContinentePokemonWatcher/1.0 (personal stock notifications)", "Accept-Language": "en-GB,en;q=0.9", "Accept": "text/html,application/xhtml+xml"}
+          for url in ["https://www.pokemoncenter.com/robots.txt", "https://www.pokemoncenter.com/en-gb", "https://www.pokemoncenter.com/en-gb/category/trading-card-game"]:
+              try:
+                  r = urllib.request.urlopen(urllib.request.Request(url, headers=H), timeout=30); b = r.read().decode("utf-8", "replace"); print(r.status, len(b), url)
+              except urllib.error.HTTPError as e:
+                  b = e.read().decode("utf-8", "replace"); print(e.code, len(b), url, {k: v for k, v in e.headers.items() if k.lower() in ("server", "x-iinfo", "x-cdn", "set-cookie")})
+              except Exception as e:
+                  b = ""; print("ERR", url, type(e).__name__, e)
+              low = b.lower()
+              print("   incapsula", "incapsula" in low or "_incap_" in low, "| queue-it", "queue-it" in low, "| captcha", "captcha" in low, "| akamai", "akamai" in low)
+              if "robots" in url: print("\\n".join(l for l in b.splitlines() if l.strip() and not l.startswith("#"))[:1200])
+              else: print("   ", re.sub(r"\s+", " ", b[:300]))
+              time.sleep(3)
