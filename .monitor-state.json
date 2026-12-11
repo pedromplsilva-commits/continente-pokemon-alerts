@@ -753,19 +753,6 @@
   },
   "pending": [
     {
-      "event_id": "5fe97b3723a9a17ef8ea8554",
-      "kind": "restock",
-      "product": {
-        "id": "cx:29827",
-        "shop": "cx",
-        "name": "Pokémon TCG 30th Celebration Binder Collection",
-        "price": 69.99,
-        "url": "https://www.centroxogo.pt/brinquedos-personagem/pokemon/pokemon-tcg-30th-celebration-binder-collection-003pc10450101.html",
-        "in_stock": true
-      },
-      "detected_at": "2026-12-11T14:29:27Z"
-    },
-    {
       "event_id": "665e200e474e72939c0904e8",
       "kind": "new",
       "product": {
@@ -785,7 +772,7 @@
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-11",
-  "deliveries_today": 3,
+  "deliveries_today": 4,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-11T14:15:43Z",
   "shop_last_scan": {
