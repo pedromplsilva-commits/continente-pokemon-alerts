@@ -80,6 +80,9 @@ class GitHubState:
         self.last_content = content
 
 
+NOTICE_AFTER_SECONDS = 30 * 60
+
+
 def run(remote, config, runtime, baseline):
     runtime.mkdir(parents=True, exist_ok=True)
     original_root = w.ROOT
@@ -101,9 +104,17 @@ def run(remote, config, runtime, baseline):
     try:
         try:
             state = w.check_once(config)
-            if state.get("cloud_consecutive_errors", 0):
+            notified = state.pop("cloud_error_notified", False)
+            if state.get("cloud_consecutive_errors", 0) or state.get("cloud_failing_since") or notified:
                 state["cloud_consecutive_errors"] = 0
+                state.pop("cloud_failing_since", None)
                 durable_save(state_path, state)
+            if notified:
+                try:
+                    w.notify(config, "Cloud Pokemon watcher is back to normal",
+                             "Checks are working again. Alerts carry on as usual.", priority=2)
+                except Exception:
+                    w.LOG.warning("Could not send the back-to-normal notice")
             w.LOG.info("Cloud check finished; state saved on monitor-state branch")
             return 0
         except Exception as exc:
@@ -111,10 +122,20 @@ def run(remote, config, runtime, baseline):
             state = w.load_json(state_path)
             state["cloud_consecutive_errors"] = state.get("cloud_consecutive_errors", 0) + 1
             state["cloud_last_error_at"] = w.now()
-            if state["cloud_consecutive_errors"] >= 3 and time.time() - state.get("cloud_last_error_notice", 0) > 21600:
+            state.setdefault("cloud_failing_since", time.time())
+            # Short blips (Continente's bot protection often refuses a few checks
+            # in a row) are not worth a notice: warn only after 30 minutes of
+            # failures, at most once every 6 hours, and say so when it recovers.
+            lasting = (state["cloud_consecutive_errors"] >= 3
+                       and time.time() - state["cloud_failing_since"] >= NOTICE_AFTER_SECONDS)
+            if lasting and time.time() - state.get("cloud_last_error_notice", 0) > 21600:
                 try:
-                    w.notify(config, "Cloud Pokemon watcher needs attention", "Repeated cloud checks are failing. Open the repository's Actions tab to inspect the failed run. The schedule will keep retrying.")
+                    w.notify(config, "Cloud Pokemon watcher needs attention",
+                             "Checks have been failing for over 30 minutes. Open the repository's Actions tab "
+                             "to inspect the failed run. The schedule will keep retrying, and you will be told "
+                             "when it is back to normal.")
                     state["cloud_last_error_notice"] = time.time()
+                    state["cloud_error_notified"] = True
                 except Exception:
                     pass
             try:
@@ -122,9 +143,9 @@ def run(remote, config, runtime, baseline):
             except Exception:
                 w.LOG.error("Could not save cloud failure status; the workflow will report failure")
                 return 1
-            if w.continente_refused(exc) and state["cloud_consecutive_errors"] < 3:
-                # One-off refusals are Continente's bot protection; the next run
-                # retries. Repeated ones still fail the run and send a notice.
+            if w.continente_refused(exc) and not lasting:
+                # Continente's bot protection; the next run retries. Refusals
+                # lasting over 30 minutes fail the run and send a notice.
                 w.LOG.warning("Continente refused this check; skipping until the next run")
                 return 0
             return 1

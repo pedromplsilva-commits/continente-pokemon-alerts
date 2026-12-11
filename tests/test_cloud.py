@@ -100,27 +100,54 @@ class CloudTests(unittest.TestCase):
             send.assert_not_called()
 
     def test_error_count_survives_separate_runs(self):
-        remote = MemoryRemote()
+        remote, clock = MemoryRemote(), [0.0]
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(w, "scan", side_effect=w.MonitorError("shop unavailable")), \
-             patch.object(w, "notify", return_value="health-notice") as send:
+             patch.object(w, "notify", return_value="health-notice") as send, \
+             patch.object(c.time, "time", side_effect=lambda: clock[0]):
             root = Path(directory)
             for index in range(3):
+                clock[0] = 1_000_000.0 + 900 * index
                 self.assertEqual(c.run(remote, config(), root / str(index), root / "baseline.json"), 1)
-            send.assert_called_once()
+            send.assert_called_once()  # third failure, 30 minutes after the first
         self.assertEqual(remote.state["cloud_consecutive_errors"], 3)
 
-    def test_one_off_continente_refusal_is_skipped_but_repeats_fail(self):
+    def run_series(self, outcomes):
+        """Run the cloud check once per outcome, 5 minutes apart. An outcome is an
+        exception to raise from the scan, or None for a normal scan."""
+        import urllib.error
+        remote, sent, results = MemoryRemote(), [], []
+        clock = [1_000_000.0]
+        def scan(config):
+            outcome = outcomes[len(results)]
+            if outcome:
+                raise outcome
+            return {"123": product()}, 1
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(w, "scan", side_effect=scan), patch.object(w, "detail", return_value=product()), \
+             patch.object(w, "notify", side_effect=lambda c, title, *a, **k: sent.append(title) or "ok"), \
+             patch.object(c.time, "time", side_effect=lambda: clock[0]), patch.object(w.time, "sleep"):
+            root = Path(directory)
+            for i in range(len(outcomes)):
+                results.append(c.run(remote, config(), root / str(i), root / "baseline.json"))
+                clock[0] += 300
+        return results, sent
+
+    def test_short_continente_blip_sends_nothing(self):
         import urllib.error
         refused = urllib.error.HTTPError("https://www.continente.pt/pesquisa/?q=pokemon", 403, "Forbidden", {}, None)
-        remote = MemoryRemote()
-        with tempfile.TemporaryDirectory() as directory, \
-             patch.object(w, "scan", side_effect=refused), \
-             patch.object(w, "notify", return_value="health-notice") as send:
-            root = Path(directory)
-            results = [c.run(remote, config(), root / str(i), root / "baseline.json") for i in range(3)]
-            send.assert_called_once()
-        self.assertEqual(results, [0, 0, 1])
+        results, sent = self.run_series([refused, refused, refused, None])
+        self.assertEqual(results, [0, 0, 0, 0])
+        self.assertEqual([t for t in sent if "watcher" in t], [])
+
+    def test_lasting_refusals_warn_once_then_say_back_to_normal(self):
+        import urllib.error
+        refused = urllib.error.HTTPError("https://www.continente.pt/pesquisa/?q=pokemon", 403, "Forbidden", {}, None)
+        results, sent = self.run_series([refused] * 9 + [None, None])
+        # Failing since run 0: the run 30 minutes later (index 6) is the first to warn and fail.
+        self.assertEqual(results, [0] * 6 + [1, 1, 1, 0, 0])
+        health = [t for t in sent if "watcher" in t]
+        self.assertEqual(health, ["Cloud Pokemon watcher needs attention", "Cloud Pokemon watcher is back to normal"])
 
     def test_other_http_errors_are_not_treated_as_refusals(self):
         import urllib.error
