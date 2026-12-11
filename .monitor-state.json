@@ -741,28 +741,14 @@
       "last_seen": "2026-12-11T10:10:57Z"
     }
   },
-  "pending": [
-    {
-      "event_id": "a67c0c5b88d9916fcc91bd21",
-      "kind": "new",
-      "product": {
-        "id": "cx:30497",
-        "shop": "cx",
-        "name": "Pokémon TCG Delta Reign Display 12 Blisters (EN)",
-        "price": 299.99,
-        "url": "https://www.centroxogo.pt/brinquedos-personagem/pokemon/pokemon-tcg-delta-reign-display-12-blisters-en-003pcdispblis.html",
-        "in_stock": true
-      },
-      "detected_at": "2026-12-11T10:10:57Z"
-    }
-  ],
+  "pending": [],
   "initialized": true,
   "last_success": "2026-12-11T10:10:57Z",
   "last_count": 30,
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-11",
-  "deliveries_today": 2,
+  "deliveries_today": 3,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-11T09:50:40Z",
   "shop_last_scan": {
