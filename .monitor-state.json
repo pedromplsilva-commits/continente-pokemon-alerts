@@ -1023,19 +1023,6 @@
   },
   "pending": [
     {
-      "event_id": "c6400d99cf223cf19e0fc0a7",
-      "kind": "restock",
-      "product": {
-        "id": "toysrus:K1109436",
-        "shop": "toysrus",
-        "name": "Pokémon - Mega Evolution Pitch Black - 2 Pack Blister: Zarude (Inglês)",
-        "price": 19.99,
-        "url": "https://www.toysrus.pt/Pok%C3%A9mon-Mega-Evolution-Pitch-Black-2-Pack-Blister%3A-Zarude-(Ingl%C3%AAs)/p/K1109436",
-        "in_stock": true
-      },
-      "detected_at": "2026-12-12T10:31:27Z"
-    },
-    {
       "event_id": "94f27823e9c1fcd1edd7b9d0",
       "kind": "restock",
       "product": {
@@ -1068,7 +1055,7 @@
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-12",
-  "deliveries_today": 5,
+  "deliveries_today": 6,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-12T10:05:31Z",
   "shop_last_scan": {
