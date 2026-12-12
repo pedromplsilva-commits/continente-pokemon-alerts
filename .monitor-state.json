@@ -1021,28 +1021,14 @@
       "last_seen": "2026-12-12T01:56:24Z"
     }
   },
-  "pending": [
-    {
-      "event_id": "6a4067452174bc5ea42c551a",
-      "kind": "restock",
-      "product": {
-        "id": "cx:29829",
-        "shop": "cx",
-        "name": "Pokémon TCG 30th Figure Collection 5 Saquetas (EN)",
-        "price": 59.99,
-        "url": "https://www.centroxogo.pt/brinquedos-personagem/pokemon/pokemon-tcg-30th-celebration-figure-collection-003pc10452101.html",
-        "in_stock": true
-      },
-      "detected_at": "2026-12-12T01:56:24Z"
-    }
-  ],
+  "pending": [],
   "initialized": true,
   "last_success": "2026-12-12T01:56:24Z",
   "last_count": 32,
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-12",
-  "deliveries_today": 2,
+  "deliveries_today": 3,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-12T01:10:39Z",
   "shop_last_scan": {
