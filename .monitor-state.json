@@ -1021,27 +1021,14 @@
       "last_seen": "2026-12-12T05:31:17Z"
     }
   },
-  "pending": [
-    {
-      "event_id": "76f63872a9d5db852c7ac79c",
-      "kind": "restock",
-      "product": {
-        "id": "8883706",
-        "name": "Pokémon - Cartas TCG Cyber Judge - Versão Japonesa",
-        "price": 4.99,
-        "in_stock": true,
-        "url": "https://www.continente.pt/produto/pokemon---cartas-tcg-cyber-judge---versao-japonesa-8883706.html"
-      },
-      "detected_at": "2026-12-12T05:31:17Z"
-    }
-  ],
+  "pending": [],
   "initialized": true,
   "last_success": "2026-12-12T05:31:17Z",
   "last_count": 33,
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-12",
-  "deliveries_today": 3,
+  "deliveries_today": 4,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-12T05:10:36Z",
   "shop_last_scan": {
