@@ -1021,28 +1021,14 @@
       "last_seen": "2026-12-12T10:31:27Z"
     }
   },
-  "pending": [
-    {
-      "event_id": "4a172c2b12f61bee690dd63b",
-      "kind": "restock",
-      "product": {
-        "id": "toysrus:K1109439",
-        "shop": "toysrus",
-        "name": "Pokémon - Mega Evolución: Pitch Black - Saqueta de cartas em inglês (Vários modelos)",
-        "price": 6.99,
-        "url": "https://www.toysrus.pt/Pok%C3%A9mon-Mega-Evoluci%C3%B3n%3A-Pitch-Black-Saqueta-de-cartas-em-ingl%C3%AAs-(V%C3%A1rios-modelos)/p/K1109439",
-        "in_stock": true
-      },
-      "detected_at": "2026-12-12T10:31:27Z"
-    }
-  ],
+  "pending": [],
   "initialized": true,
   "last_success": "2026-12-12T10:31:27Z",
   "last_count": 34,
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-12",
-  "deliveries_today": 7,
+  "deliveries_today": 8,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-12T10:05:31Z",
   "shop_last_scan": {
