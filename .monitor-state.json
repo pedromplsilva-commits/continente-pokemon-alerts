@@ -1023,19 +1023,6 @@
   },
   "pending": [
     {
-      "event_id": "94f27823e9c1fcd1edd7b9d0",
-      "kind": "restock",
-      "product": {
-        "id": "toysrus:K1109438",
-        "shop": "toysrus",
-        "name": "Pokémon - Mega Evolution Pitch Black - Sleeved Booster em inglês (Vários modelos)",
-        "price": 6.99,
-        "url": "https://www.toysrus.pt/Pok%C3%A9mon-Mega-Evolution-Pitch-Black-Sleeved-Booster-em-ingl%C3%AAs-(V%C3%A1rios-modelos)/p/K1109438",
-        "in_stock": true
-      },
-      "detected_at": "2026-12-12T10:31:27Z"
-    },
-    {
       "event_id": "4a172c2b12f61bee690dd63b",
       "kind": "restock",
       "product": {
@@ -1055,7 +1042,7 @@
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-12",
-  "deliveries_today": 6,
+  "deliveries_today": 7,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-12T10:05:31Z",
   "shop_last_scan": {
