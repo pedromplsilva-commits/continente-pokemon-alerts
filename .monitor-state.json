@@ -1023,18 +1023,6 @@
   },
   "pending": [
     {
-      "event_id": "16633197ddf2f521cdd586c5",
-      "kind": "new",
-      "product": {
-        "id": "9002147",
-        "name": "Pokémon - Cartas TCG: Booster Bundle 30 Anos",
-        "price": 34.99,
-        "url": "https://www.continente.pt/produto/pokemon---cartas-tcg-booster-bundle-30-anos-9002147.html",
-        "in_stock": true
-      },
-      "detected_at": "2026-12-12T00:16:06Z"
-    },
-    {
       "event_id": "ed3d6be85428553a05946863",
       "kind": "new",
       "product": {
@@ -1053,7 +1041,7 @@
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-12",
-  "deliveries_today": 0,
+  "deliveries_today": 1,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-11T23:55:31Z",
   "shop_last_scan": {
