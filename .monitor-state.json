@@ -1023,18 +1023,6 @@
   },
   "pending": [
     {
-      "event_id": "b3f744dfc65eed8981a4eeeb",
-      "kind": "restock",
-      "product": {
-        "id": "9002128",
-        "name": "Pokémon - Cartas TCG: Binder Collection 30 Anos",
-        "price": 59.99,
-        "in_stock": true,
-        "url": "https://www.continente.pt/produto/pokemon---cartas-tcg-binder-collection-30-anos-9002128.html"
-      },
-      "detected_at": "2026-12-14T18:11:30Z"
-    },
-    {
       "event_id": "cd89e1299e267fe4ca25d1f4",
       "kind": "restock",
       "product": {
@@ -1053,7 +1041,7 @@
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-14",
-  "deliveries_today": 0,
+  "deliveries_today": 1,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-14T17:35:34Z",
   "shop_last_scan": {
