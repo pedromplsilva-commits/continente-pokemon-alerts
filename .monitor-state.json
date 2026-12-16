@@ -1029,8 +1029,8 @@
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-16",
   "deliveries_today": 0,
-  "cloud_consecutive_errors": 1,
-  "cloud_last_error_at": "2026-12-16T09:15:38Z",
+  "cloud_consecutive_errors": 2,
+  "cloud_last_error_at": "2026-12-16T09:19:21Z",
   "shop_last_scan": {
     "cx": 1797412254.9628632,
     "wook": 1797412255.8955579,
