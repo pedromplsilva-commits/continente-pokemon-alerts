@@ -1032,18 +1032,6 @@
   },
   "pending": [
     {
-      "event_id": "6be194bd5cc7eed2b7bbb460",
-      "kind": "restock",
-      "product": {
-        "id": "9002170",
-        "name": "Pokémon - Cartas TCG: Poster Collection 30 Anos",
-        "price": 29.99,
-        "in_stock": true,
-        "url": "https://www.continente.pt/produto/pokemon---cartas-tcg-poster-collection-30-anos-9002170.html"
-      },
-      "detected_at": "2026-12-18T17:46:28Z"
-    },
-    {
       "event_id": "7bbf0ef50913cd0fa687bef0",
       "kind": "restock",
       "product": {
@@ -1062,7 +1050,7 @@
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-18",
-  "deliveries_today": 4,
+  "deliveries_today": 5,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-18T15:50:46Z",
   "shop_last_scan": {
