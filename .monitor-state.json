@@ -1051,19 +1051,6 @@
   },
   "pending": [
     {
-      "event_id": "ac14d64d3abf01e7753d393d",
-      "kind": "new",
-      "product": {
-        "id": "cx:29832",
-        "shop": "cx",
-        "name": "Pokémon TCG 30th Celebration Sylveon Ex Box",
-        "price": 39.99,
-        "url": "https://www.centroxogo.pt/brinquedos-personagem/pokemon/pokemon-tcg-30th-celebration-sylveon-ex-box-003pc10463103.html",
-        "in_stock": true
-      },
-      "detected_at": "2026-12-22T11:01:57Z"
-    },
-    {
       "event_id": "a602c3bbe68009a139c04012",
       "kind": "new",
       "product": {
@@ -1083,7 +1070,7 @@
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-22",
-  "deliveries_today": 0,
+  "deliveries_today": 1,
   "cloud_consecutive_errors": 1,
   "cloud_last_error_at": "2026-12-22T10:55:41Z",
   "shop_last_scan": {
