@@ -1057,8 +1057,8 @@
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-23",
   "deliveries_today": 1,
-  "cloud_consecutive_errors": 0,
-  "cloud_last_error_at": "2026-12-23T09:45:44Z",
+  "cloud_consecutive_errors": 1,
+  "cloud_last_error_at": "2026-12-23T10:15:46Z",
   "shop_last_scan": {
     "cx": 1798020659.4377398,
     "wook": 1798020672.2961493,
@@ -1087,5 +1087,6 @@
     "live": false,
     "line": "No queue is live right now. When Pokémon Center UK opens one, this line changes within a minute and the Discord pings everyone.",
     "checked": "2026-12-23T10:11:28Z"
-  }
+  },
+  "cloud_failing_since": 1798020946.6466744
 }
