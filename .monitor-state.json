@@ -1049,28 +1049,14 @@
       "last_seen": "2026-12-23T15:26:00Z"
     }
   },
-  "pending": [
-    {
-      "event_id": "72cdff23f213cafb27efd987",
-      "kind": "restock",
-      "product": {
-        "id": "cx:29825",
-        "shop": "cx",
-        "name": "Pokémon TCG 30th Ultra Premium 29 Saquetas (EN)",
-        "price": 299.99,
-        "url": "https://www.centroxogo.pt/brinquedos-personagem/pokemon/pokemon-tcg-30th-celebration-ultra-premium-003pc10448101.html",
-        "in_stock": true
-      },
-      "detected_at": "2026-12-23T15:26:00Z"
-    }
-  ],
+  "pending": [],
   "initialized": true,
   "last_success": "2026-12-23T15:26:00Z",
   "last_count": 32,
   "last_pages": 4,
   "product_scope": "pokemon-cartas-tcg-v1",
   "delivery_day": "2026-12-23",
-  "deliveries_today": 1,
+  "deliveries_today": 2,
   "cloud_consecutive_errors": 0,
   "cloud_last_error_at": "2026-12-23T13:05:49Z",
   "shop_last_scan": {
